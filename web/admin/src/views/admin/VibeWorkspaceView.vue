@@ -7,7 +7,10 @@
         <el-tag v-if="line" size="small" effect="plain">{{ line.code }}</el-tag>
         <span class="ws-desc">{{ line?.description }}</span>
       </div>
+      <el-button size="small" @click="docVisible = true">📖 使用文档</el-button>
     </div>
+
+    <McpUsageDrawer v-model="docVisible" :line="line" />
 
     <el-tabs v-model="activeTab" class="ws-tabs" @tab-change="onTabChange">
       <el-tab-pane label="流水线编排" name="pipelines">
@@ -33,12 +36,14 @@ import { listProductLines } from '@/api/productLine'
 import PipelinePanel from '@/components/vibe/PipelinePanel.vue'
 import StagePanel from '@/components/vibe/StagePanel.vue'
 import RunPanel from '@/components/vibe/RunPanel.vue'
+import McpUsageDrawer from '@/components/vibe/McpUsageDrawer.vue'
 import KnowledgeBaseView from '@/views/admin/KnowledgeBaseView.vue'
 
 const route = useRoute()
 const router = useRouter()
 const line = ref(null)
 const activeTab = ref('pipelines')
+const docVisible = ref(false)
 
 const lineId = computed(() => Number(route.params.lineId))
 
