@@ -5,7 +5,7 @@ import { useViewport } from '@/composables/useViewport'
 
 const auth = useAuthStore()
 const router = useRouter()
-const { isWide, leftDrawerOpen, panelFolded, boardBadge } = useViewport()
+const { isWide, isTablet, leftDrawerOpen, panelFolded, boardBadge } = useViewport()
 
 async function logout() {
   await auth.logout()
@@ -45,9 +45,9 @@ async function logout() {
           <rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" />
         </svg>
       </button>
-      <!-- 非三栏形态:右抽屉(看板)开关,带新卡徽标 -->
+      <!-- 平板形态:右抽屉(看板)开关,带新卡徽标(手机走底部 tab,不显示此按钮) -->
       <button
-        v-else
+        v-else-if="isTablet"
         class="icon-btn badge-host"
         type="button"
         title="响应式看板"

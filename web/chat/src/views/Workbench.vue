@@ -6,16 +6,17 @@ import ChatPanel from '@/components/ChatPanel.vue'
 import RenderPanel from '@/components/render/RenderPanel.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import SideDrawer from '@/components/layout/SideDrawer.vue'
+import MobileTabBar from '@/components/layout/MobileTabBar.vue'
 import { useViewport } from '@/composables/useViewport'
 
 const chat = useChatStore()
-const { isWide, panelFolded, leftDrawerOpen, rightDrawerOpen } = useViewport()
+const { isWide, isMobile, mobileTab, panelFolded, leftDrawerOpen, rightDrawerOpen } = useViewport()
 
 onMounted(() => chat.loadSessions())
 </script>
 
 <template>
-  <div class="wb" :class="{ 'right-folded': isWide && panelFolded, narrow: !isWide }">
+  <div class="wb" :class="{ 'right-folded': isWide && panelFolded, narrow: !isWide, mobile: isMobile }">
     <div class="topbar-slot"><TopBar /></div>
 
     <template v-if="isWide">
@@ -24,11 +25,14 @@ onMounted(() => chat.loadSessions())
       <div v-if="!panelFolded" class="col-board"><RenderPanel /></div>
     </template>
     <template v-else>
-      <div class="col-main"><ChatPanel /></div>
+      <!-- <768:v-show 双栏切换(状态与滚动不丢);768-1023:仅对话,看板走右抽屉 -->
+      <div v-show="!isMobile || mobileTab === 'chat'" class="col-main"><ChatPanel /></div>
+      <div v-if="isMobile" v-show="mobileTab === 'board'" class="col-board"><RenderPanel /></div>
+      <MobileTabBar v-if="isMobile" class="col-tabbar" />
       <SideDrawer v-model="leftDrawerOpen" side="left" title="会话" width="min(320px, 86vw)">
         <SessionSidebar drawer @close="leftDrawerOpen = false" />
       </SideDrawer>
-      <SideDrawer v-model="rightDrawerOpen" side="right" title="响应式看板">
+      <SideDrawer v-if="!isMobile" v-model="rightDrawerOpen" side="right" title="响应式看板">
         <RenderPanel />
       </SideDrawer>
     </template>
@@ -62,6 +66,9 @@ onMounted(() => chat.loadSessions())
   min-height: 0;
   min-width: 0;
 }
+.col-tabbar {
+  grid-column: 1 / -1;
+}
 .wb.right-folded {
   grid-template-columns: 264px 1fr 0;
 }
@@ -73,5 +80,8 @@ onMounted(() => chat.loadSessions())
 }
 .wb.narrow .col-main {
   border-right: 0;
+}
+.wb.mobile {
+  grid-template-rows: 52px 1fr auto;
 }
 </style>

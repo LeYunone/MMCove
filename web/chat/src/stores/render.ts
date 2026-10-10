@@ -33,6 +33,9 @@ export const useRenderStore = defineStore('render', {
           }
         }
       }
+      // 移动端全屏看板信息密度高:新卡默认折叠,用户手动展开后 replace 不重置
+      const { isMobile } = useViewport()
+      if (isMobile.value) card.folded = true
       list.push(card)
       this.notifyNewCard()
       return card.id

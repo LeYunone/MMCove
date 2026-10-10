@@ -48,3 +48,12 @@ a { color: var(--primary); }
 .md th, .md td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; }
 .md th { background: var(--surface-2); }
 .md :last-child { margin-bottom: 0; }
+
+/* ===== 移动端适配(断点与 composables/useViewport.ts 同源:768/1024) ===== */
+
+/* Element Plus 弹窗在窄屏收敛宽度(el-message-box 默认 420px 定宽) */
+@media (max-width: 767.98px) {
+  .el-message-box {
+    width: min(420px, 92vw) !important;
+  }
+}

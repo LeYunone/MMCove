@@ -130,4 +130,10 @@ const html = useThrottledMarkdown(
   0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
   40% { opacity: 1; transform: scale(1); }
 }
+/* 手机上气泡放宽占比,读长文更舒展 */
+@media (max-width: 767.98px) {
+  .bubble {
+    max-width: 88%;
+  }
+}
 </style>
