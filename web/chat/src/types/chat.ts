@@ -46,6 +46,8 @@ export interface InlineCardBlock {
   component: string
   props: Record<string, any>
   title?: string
+  /** replace 分组:同 group 的 inline 卡原地替换(如 vibe 进度推进) */
+  group?: string
 }
 
 /** image 事件渲染块 */

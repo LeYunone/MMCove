@@ -256,8 +256,18 @@ function applyUiRender(
 
   if (target === 'inline') {
     const id = `ic_${env.eventId}`
+    // replace+group:同组 inline 卡原地替换(vibe 进度推进只更新一张,id 变化触发重挂载)
+    if (String(p.mode ?? 'stack') === 'replace' && p.group) {
+      const cards = d.msg.inlineCards ?? (d.msg.inlineCards = [])
+      for (let i = cards.length - 1; i >= 0; i--) {
+        if (cards[i].group === p.group) {
+          cards[i] = { id, component, props, title: p.title, group: p.group }
+          return
+        }
+      }
+    }
     if (!d.msg.inlineCards?.some((x) => x.id === id)) {
-      ;(d.msg.inlineCards ??= []).push({ id, component, props, title: p.title })
+      ;(d.msg.inlineCards ??= []).push({ id, component, props, title: p.title, group: p.group })
     }
     return
   }

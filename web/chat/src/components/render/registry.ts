@@ -77,6 +77,23 @@ export const RENDER_COMPONENTS: Record<string, RenderComponentMeta> = {
       keyword: { type: 'string', desc: '初始搜索关键词' },
     },
   },
+  'vibe-run-card': {
+    name: 'vibe-run-card',
+    component: () => import('./builtin/VibeRunCard.vue'),
+    desc: 'AI 编程流水线任务卡(阶段地图+进度+复制执行提示词)。由 composeVibe/reportVibeStage 自动产生,不要手工调 renderUi 渲染',
+    propsSchema: {
+      runId: { type: 'number', desc: '执行实例 ID' },
+      runCode: { type: 'string', desc: '实例短码' },
+      pipelineName: { type: 'string', desc: '流水线名' },
+      stages: { type: 'string', desc: '阶段数组[{stageCode,name}]' },
+      prompt: { type: 'string', desc: '完整执行提示词' },
+      completedStages: { type: 'number', desc: '已完成阶段数' },
+      totalStages: { type: 'number', desc: '总阶段数' },
+      runCompleted: { type: 'boolean', desc: '是否全部完成' },
+    },
+    target: 'inline',
+    defaultMode: 'replace',
+  },
 }
 
 const resolved = new Map<string, Component>()
