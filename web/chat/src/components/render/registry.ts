@@ -51,6 +51,32 @@ export const RENDER_COMPONENTS: Record<string, RenderComponentMeta> = {
       orders: { type: 'string', desc: '多订单:上述字段的对象数组' },
     },
   },
+  'inventory-card': {
+    name: 'inventory-card',
+    component: () => import('./builtin/InventoryCard.vue'),
+    desc: '库存表格,低库存红色高亮。props 由 queryInventory 结果填入',
+    propsSchema: {
+      product: { type: 'string', desc: '单商品:名称' },
+      stock: { type: 'number', desc: '单商品:库存数' },
+      warehouse: { type: 'string', desc: '单商品:仓库' },
+      items: { type: 'string', desc: '多商品:上述字段的对象数组' },
+      warnLevel: { type: 'number', desc: '低库存阈值(默认80)' },
+    },
+  },
+  'usage-chart': {
+    name: 'usage-chart',
+    component: () => import('./builtin/UsageChart.vue'),
+    desc: '用户用量看板(KPI+近7日柱状图)。组件自取数,props 留空 {}',
+    propsSchema: {},
+  },
+  'kb-explorer': {
+    name: 'kb-explorer',
+    component: () => import('./builtin/KbExplorer.vue'),
+    desc: '知识库浏览器(搜索+列表)。组件自取数,props 可选 {keyword}',
+    propsSchema: {
+      keyword: { type: 'string', desc: '初始搜索关键词' },
+    },
+  },
 }
 
 const resolved = new Map<string, Component>()
