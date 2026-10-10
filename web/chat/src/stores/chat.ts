@@ -3,6 +3,7 @@ import { sessionApi, type Session, type SessionMessage } from '@/api/sessions'
 import { streamChat } from '@/api/chat'
 import type { ChatMsg } from '@/types/chat'
 import { applyEvent, newReduceCtx } from '@/utils/eventReducer'
+import { useRenderStore } from './render'
 
 interface State {
   sessions: Session[]
@@ -69,6 +70,7 @@ export const useChatStore = defineStore('chat', {
       this.sessions = this.sessions.filter((s) => s.sessionId !== id)
       delete this.messagesBySession[id]
       delete this.lastEventIdBySession[id]
+      useRenderStore().dropSession(id)
       if (this.currentSessionId === id) this.currentSessionId = this.sessions[0]?.sessionId ?? null
     },
     pushLocal(id: string, msg: ChatMsg) {
@@ -110,7 +112,12 @@ export const useChatStore = defineStore('chat', {
         {
           onEvent: (ev) => {
             applyEvent(ctx, ev)
-            // panel 卡片流:#3 接入 render store 后在此转交(ctx.draft.panelCards)
+            // ui_render panel 卡即时转交看板流(replace/group 编排在 render store)
+            const pending = ctx.draft?.panelCards
+            if (pending?.length) {
+              const render = useRenderStore()
+              for (const card of pending.splice(0)) render.push(sessionId!, card)
+            }
           },
           onDone: (lastId) => {
             this.lastEventIdBySession[sessionId!] = lastId ?? ctx.lastEventId

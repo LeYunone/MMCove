@@ -1,40 +1,37 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useChatStore } from '@/stores/chat'
-import { useAuthStore } from '@/stores/auth'
 import SessionSidebar from '@/components/SessionSidebar.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
+import RenderPanel from '@/components/render/RenderPanel.vue'
+import TopBar from '@/components/layout/TopBar.vue'
+import SideDrawer from '@/components/layout/SideDrawer.vue'
+import { useViewport } from '@/composables/useViewport'
 
 const chat = useChatStore()
-const auth = useAuthStore()
-const router = useRouter()
+const { isWide, panelFolded, leftDrawerOpen, rightDrawerOpen } = useViewport()
 
 onMounted(() => chat.loadSessions())
-
-async function logout() {
-  await auth.logout()
-  router.push('/login')
-}
 </script>
 
 <template>
-  <div class="wb">
-    <SessionSidebar />
-    <div class="main">
-      <header class="topbar">
-        <span class="title">MMCove AI</span>
-        <el-dropdown>
-          <span class="user">{{ auth.user?.username }} <small>▾</small></span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </header>
-      <ChatPanel />
-    </div>
+  <div class="wb" :class="{ 'right-folded': isWide && panelFolded, narrow: !isWide }">
+    <div class="topbar-slot"><TopBar /></div>
+
+    <template v-if="isWide">
+      <SessionSidebar class="col-side" />
+      <div class="col-main"><ChatPanel /></div>
+      <div v-if="!panelFolded" class="col-board"><RenderPanel /></div>
+    </template>
+    <template v-else>
+      <div class="col-main"><ChatPanel /></div>
+      <SideDrawer v-model="leftDrawerOpen" side="left" title="会话" width="min(320px, 86vw)">
+        <SessionSidebar drawer @close="leftDrawerOpen = false" />
+      </SideDrawer>
+      <SideDrawer v-model="rightDrawerOpen" side="right" title="响应式看板">
+        <RenderPanel />
+      </SideDrawer>
+    </template>
   </div>
 </template>
 
@@ -42,32 +39,39 @@ async function logout() {
 .wb {
   height: 100%;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-rows: 52px 1fr;
+  grid-template-columns: 264px minmax(400px, 1fr) minmax(380px, 40%);
 }
-.main {
+.topbar-slot {
+  grid-column: 1 / -1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.col-side {
+  min-height: 0;
+}
+.col-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.col-board {
+  min-height: 0;
   min-width: 0;
 }
-.topbar {
-  height: 52px;
-  flex: 0 0 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+.wb.right-folded {
+  grid-template-columns: 264px 1fr 0;
 }
-.title {
-  font-weight: 700;
-  letter-spacing: 0.5px;
+.wb.right-folded .col-main {
+  border-right: 0;
 }
-.user {
-  cursor: pointer;
-  color: var(--muted);
+.wb.narrow {
+  grid-template-columns: 1fr;
 }
-@media (max-width: 760px) {
-  .wb { grid-template-columns: 1fr; }
+.wb.narrow .col-main {
+  border-right: 0;
 }
 </style>

@@ -3,10 +3,19 @@ import { useChatStore } from '@/stores/chat'
 import { ElMessageBox } from 'element-plus'
 import { Plus, Trash2 } from 'lucide-vue-next'
 
+const props = defineProps<{ drawer?: boolean }>()
+const emit = defineEmits<{ close: [] }>()
+
 const chat = useChatStore()
 
 async function create() {
   await chat.newSession()
+}
+
+function select(id: string) {
+  chat.selectSession(id)
+  // 抽屉模式:选中即收起,把空间还给对话
+  if (props.drawer) emit('close')
 }
 
 async function remove(id: string, title: string) {
@@ -20,8 +29,8 @@ async function remove(id: string, title: string) {
 </script>
 
 <template>
-  <aside class="sidebar">
-    <div class="brand-row"><span class="brand">MMCove</span></div>
+  <aside class="sidebar" :class="{ drawer }">
+    <div v-if="!drawer" class="brand-row"><span class="brand">MMCove</span></div>
     <el-button class="new-btn" @click="create"><Plus :size="16" /> 新建对话</el-button>
     <div class="session-list">
       <div
@@ -29,7 +38,7 @@ async function remove(id: string, title: string) {
         :key="s.sessionId"
         class="session"
         :class="{ active: s.sessionId === chat.currentSessionId }"
-        @click="chat.selectSession(s.sessionId)"
+        @click="select(s.sessionId)"
       >
         <span class="t">{{ s.title || '新对话' }}</span>
         <Trash2 class="del" :size="14" @click.stop="remove(s.sessionId, s.title || '新对话')" />
@@ -47,6 +56,13 @@ async function remove(id: string, title: string) {
   flex-direction: column;
   padding: 14px 12px;
   min-height: 0;
+}
+/* 抽屉模式:铺满抽屉体,不加自身边框(壳已有) */
+.sidebar.drawer {
+  width: 100%;
+  flex: 1;
+  border-right: 0;
+  background: transparent;
 }
 .brand-row {
   padding: 6px 8px 14px;
@@ -103,6 +119,12 @@ async function remove(id: string, title: string) {
 }
 .session:hover .del {
   opacity: 1;
+}
+/* 触屏无 hover:删除按钮常显 */
+@media (hover: none) {
+  .del {
+    opacity: 1;
+  }
 }
 .del:hover {
   color: var(--danger);
