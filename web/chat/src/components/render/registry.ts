@@ -20,9 +20,37 @@ export interface RenderComponentMeta {
   defaultMode?: UiMode
 }
 
-/** 已注册组件表(#4 起逐个填充) */
+/** 已注册组件表(与后端 SystemPromptBuilder.UI_RENDER_COMPONENTS 人工同步) */
 export const RENDER_COMPONENTS: Record<string, RenderComponentMeta> = {
-  // 'weather-card': { name: 'weather-card', component: () => import('./builtin/WeatherCard.vue'), ... }
+  'weather-card': {
+    name: 'weather-card',
+    component: () => import('./builtin/WeatherCard.vue'),
+    desc: '天气信息卡,消息内嵌展示。props 由 queryWeather 结果填入',
+    propsSchema: {
+      city: { type: 'string', required: true, desc: '城市名' },
+      weather: { type: 'string', desc: '天气状况' },
+      tempLow: { type: 'number', desc: '最低温' },
+      tempHigh: { type: 'number', desc: '最高温' },
+      humidity: { type: 'number', desc: '湿度%' },
+      wind: { type: 'string', desc: '风向' },
+      windLevel: { type: 'number', desc: '风力级数' },
+    },
+    target: 'inline',
+  },
+  'order-card': {
+    name: 'order-card',
+    component: () => import('./builtin/OrderCard.vue'),
+    desc: '订单信息卡,单订单小卡/多订单表格。props 由 queryOrder 结果填入',
+    propsSchema: {
+      orderId: { type: 'string', desc: '单订单:订单号' },
+      status: { type: 'string', desc: '单订单:状态' },
+      amount: { type: 'string', desc: '单订单:金额' },
+      item: { type: 'string', desc: '单订单:商品' },
+      address: { type: 'string', desc: '单订单:地址' },
+      updatedAt: { type: 'string', desc: '单订单:更新时间' },
+      orders: { type: 'string', desc: '多订单:上述字段的对象数组' },
+    },
+  },
 }
 
 const resolved = new Map<string, Component>()

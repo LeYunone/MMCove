@@ -4,6 +4,7 @@ import { useThrottledMarkdown } from '@/utils/markdown'
 import type { ChatMsg } from '@/types/chat'
 import ThinkingTimeline from './chat/ThinkingTimeline.vue'
 import TaskPlanBoard from './chat/TaskPlanBoard.vue'
+import InlineCard from './chat/InlineCard.vue'
 
 const props = defineProps<{ msg: ChatMsg }>()
 
@@ -28,6 +29,7 @@ const html = useThrottledMarkdown(
         <TaskPlanBoard v-if="msg.taskPlan?.tasks.length" :plan="msg.taskPlan" />
         <div v-if="msg.content" class="md" v-html="html"></div>
         <div v-else-if="msg.pending" class="typing"><span></span><span></span><span></span></div>
+        <InlineCard v-for="c in msg.inlineCards" :key="c.id" :block="c" />
         <div v-if="msg.aborted" class="aborted">已停止生成</div>
       </template>
       <template v-else>{{ msg.content }}</template>
