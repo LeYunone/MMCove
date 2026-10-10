@@ -1,30 +1,34 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { renderMarkdown } from '@/utils/markdown'
+import { useThrottledMarkdown } from '@/utils/markdown'
+import type { ChatMsg } from '@/types/chat'
+import ThinkingTimeline from './chat/ThinkingTimeline.vue'
+import TaskPlanBoard from './chat/TaskPlanBoard.vue'
 
-interface Msg {
-  role: 'user' | 'assistant' | 'system'
-  content: string
-  thinking?: string
-  pending?: boolean
-  error?: boolean
-}
-const props = defineProps<{ msg: Msg }>()
+const props = defineProps<{ msg: ChatMsg }>()
 
-const html = computed(() => (props.msg.role === 'assistant' ? renderMarkdown(props.msg.content) : ''))
+const isAssistant = computed(() => props.msg.role === 'assistant')
+// 流式期间节流重渲,轮结束(pending=false)立即终渲
+const html = useThrottledMarkdown(
+  () => (isAssistant.value ? props.msg.content : ''),
+  () => !props.msg.pending,
+)
 </script>
 
 <template>
   <div class="row" :class="msg.role">
     <div class="avatar">{{ msg.role === 'user' ? '我' : 'AI' }}</div>
     <div class="bubble" :class="{ err: msg.error }">
-      <template v-if="msg.role === 'assistant'">
-        <details v-if="msg.thinking" class="thinking">
+      <template v-if="isAssistant">
+        <ThinkingTimeline v-if="msg.thinkingTurns?.length" :turns="msg.thinkingTurns" />
+        <details v-else-if="msg.thinking" class="thinking">
           <summary>思考过程</summary>
-          <div class="md" v-html="msg.thinking"></div>
+          <div class="thinking-text">{{ msg.thinking }}</div>
         </details>
+        <TaskPlanBoard v-if="msg.taskPlan?.tasks.length" :plan="msg.taskPlan" />
         <div v-if="msg.content" class="md" v-html="html"></div>
         <div v-else-if="msg.pending" class="typing"><span></span><span></span><span></span></div>
+        <div v-if="msg.aborted" class="aborted">已停止生成</div>
       </template>
       <template v-else>{{ msg.content }}</template>
     </div>
@@ -83,6 +87,20 @@ const html = computed(() => (props.msg.role === 'assistant' ? renderMarkdown(pro
 .thinking summary {
   cursor: pointer;
   user-select: none;
+}
+/* thinking 为纯文本累积,textContent 渲染(不经 v-html,天然免疫注入) */
+.thinking-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 6px;
+  font-size: 12.5px;
+  opacity: 0.85;
+}
+.aborted {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
 }
 .typing {
   display: flex;

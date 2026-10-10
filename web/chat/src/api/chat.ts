@@ -1,116 +1,51 @@
 /**
- * 流式对话（SSE over fetch + ReadableStream）。
- * POST /v1/chat/completions（OpenAI 兼容），后端返回 OpenAI chunk + 自定义事件。
+ * 对话流式通道(Agentic UI 增强版)。
+ *
+ * GET /api/chat/stream?sessionId=&message=&model=(JWT Bearer,fetch 流式)。
+ * 事件语义:message=裸文本增量(直播不落库)、done=轮结束、error=错误、
+ * 其余(thinking/task_plan/task_progress/ui_render/image/...)为统一信封 JSON。
+ * 原始事件直透 onEvent,由 utils/eventReducer 统一消费(直播与回放同一入口)。
  */
+import type { SseEvent } from '@/types/chat'
+import { openSse } from './sse'
 
-export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string
-}
-
-export interface StreamHandlers {
-  onDelta?: (text: string) => void
-  onThinking?: (text: string) => void
-  onMeta?: (event: string, data: any) => void
-  onError?: (msg: string) => void
-}
-
-export interface StreamPayload {
-  messages: ChatMessage[]
-  sessionId?: string
+export interface ChatStreamParams {
+  sessionId: string
+  message: string
   model?: string
 }
 
-function handleEvent(raw: string, h: StreamHandlers) {
-  const lines = raw.split('\n')
-  let event = 'message'
-  const dataLines: string[] = []
-  for (const line of lines) {
-    if (line.startsWith('event:')) event = line.slice(6).trim()
-    else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
-  }
-  if (dataLines.length === 0) return
-  const dataStr = dataLines.join('\n')
-  if (dataStr === '[DONE]') return
-
-  let data: any = dataStr
-  try {
-    data = JSON.parse(dataStr)
-  } catch {
-    h.onMeta?.(event, dataStr)
-    return
-  }
-
-  // 自定义事件
-  if (event === 'error') {
-    h.onError?.(data?.error?.message || data?.message || '流式错误')
-    return
-  }
-  if (event === 'thinking') {
-    h.onThinking?.(typeof data === 'string' ? data : data?.content || data?.thinking || '')
-    return
-  }
-  if (event !== 'message') {
-    h.onMeta?.(event, data)
-    // task_progress / ui_render / image / final_answer 等仍尝试提取增量文本
-  }
-
-  // OpenAI 兼容 chunk
-  const delta = data?.choices?.[0]?.delta
-  if (delta) {
-    if (typeof delta.content === 'string') h.onDelta?.(delta.content)
-    if (typeof delta.reasoning_content === 'string') h.onThinking?.(delta.reasoning_content)
-  } else if (typeof data?.content === 'string') {
-    h.onDelta?.(data.content)
-  }
+export interface ChatStreamHandlers {
+  onEvent: (ev: SseEvent) => void
+  onDone?: (lastEventId?: string) => void
+  onError?: (err: Error) => void
 }
 
-export async function streamChat(payload: StreamPayload, h: StreamHandlers, signal?: AbortSignal) {
-  const token = localStorage.getItem('mmcove_access_token')
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'text/event-stream',
-  }
-  if (token) headers.Authorization = `Bearer ${token}`
+/** GET 查询串护栏:中文 percent-encoded 膨胀约 9 倍,浏览器 URL 上限 ~8KB */
+const MAX_ENCODED_MESSAGE = 6000
 
-  let resp: Response
-  try {
-    resp = await fetch('/v1/chat/completions', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ ...payload, stream: true }),
-      signal,
-    })
-  } catch (e: any) {
-    if (e?.name !== 'AbortError') h.onError?.(e?.message || '请求失败')
-    return
+export function streamChat(
+  p: ChatStreamParams,
+  h: ChatStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (encodeURIComponent(p.message).length > MAX_ENCODED_MESSAGE) {
+    const err = new Error('消息过长,请精简后重试(流式通道为 GET,超长消息暂不支持)')
+    h.onError?.(err)
+    return Promise.resolve()
   }
+  const qs = new URLSearchParams({ sessionId: p.sessionId, message: p.message })
+  if (p.model) qs.set('model', p.model)
+  return openSse(`/api/chat/stream?${qs.toString()}`, h, signal)
+}
 
-  if (!resp.ok || !resp.body) {
-    let msg = `HTTP ${resp.status}`
-    try {
-      const t = await resp.text()
-      const j = JSON.parse(t)
-      msg = j?.message || msg
-    } catch {
-      /* ignore */
-    }
-    h.onError?.(msg)
-    return
-  }
-
-  const reader = resp.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let idx: number
-    while ((idx = buffer.indexOf('\n\n')) >= 0) {
-      const raw = buffer.slice(0, idx)
-      buffer = buffer.slice(idx + 2)
-      if (raw.trim()) handleEvent(raw, h)
-    }
-  }
+/** 事件重放:恢复会话/断线重连。lastEventId 空 = 全量(上限 500 条,超限取最近)。 */
+export function replayChat(
+  p: { sessionId: string; lastEventId?: string },
+  h: ChatStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const qs = new URLSearchParams({ sessionId: p.sessionId })
+  if (p.lastEventId) qs.set('lastEventId', p.lastEventId)
+  return openSse(`/api/chat/stream/replay?${qs.toString()}`, h, signal)
 }

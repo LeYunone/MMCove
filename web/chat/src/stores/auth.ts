@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { authApi, type UserInfo } from '@/api/auth'
+import { ACCESS_KEY, REFRESH_KEY } from '@/api/http'
 
-const ACCESS_KEY = 'mmcove_access_token'
-const REFRESH_KEY = 'mmcove_refresh_token'
 const USER_KEY = 'mmcove_user'
 
 interface State {

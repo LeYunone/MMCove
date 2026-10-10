@@ -9,8 +9,9 @@ export class BusinessError extends Error {
   }
 }
 
-const ACCESS_KEY = 'mmcove_access_token'
-const REFRESH_KEY = 'mmcove_refresh_token'
+/** localStorage token key(全项目唯一出处,SSE 层与 auth store 均从此引用) */
+export const ACCESS_KEY = 'mmcove_access_token'
+export const REFRESH_KEY = 'mmcove_refresh_token'
 
 export const http = axios.create({
   baseURL: '/api',
@@ -25,6 +26,20 @@ http.interceptors.request.use((config) => {
 })
 
 let refreshing: Promise<string | null> | null = null
+
+/** 401 单飞续期:成功返回新 accessToken 并写回 localStorage,失败返回 null 并清登录态。
+ *  供 axios 拦截器与 SSE 握手层(fetch 不走 axios)共用。 */
+export async function tryRefreshToken(): Promise<string | null> {
+  refreshing = refreshing || doRefresh()
+  const token = await refreshing
+  refreshing = null
+  if (!token) {
+    localStorage.removeItem(ACCESS_KEY)
+    localStorage.removeItem(REFRESH_KEY)
+    window.dispatchEvent(new CustomEvent('mmcove:auth-expired'))
+  }
+  return token
+}
 
 async function doRefresh(): Promise<string | null> {
   const refresh = localStorage.getItem(REFRESH_KEY)
@@ -56,17 +71,11 @@ http.interceptors.response.use(
     const original = error.config
     if (error.response?.status === 401 && !original.__retried && !original.url?.includes('/auth/')) {
       original.__retried = true
-      refreshing = refreshing || doRefresh()
-      const newToken = await refreshing
-      refreshing = null
+      const newToken = await tryRefreshToken()
       if (newToken) {
         original.headers.Authorization = `Bearer ${newToken}`
         return http(original)
       }
-      // 续期失败：清登录态
-      localStorage.removeItem(ACCESS_KEY)
-      localStorage.removeItem(REFRESH_KEY)
-      window.dispatchEvent(new CustomEvent('mmcove:auth-expired'))
     }
     const msg = error.response?.data?.message || error.message || '网络错误'
     return Promise.reject(new BusinessError(error.response?.status ?? 500, msg))

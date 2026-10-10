@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
 import DOMPurify from 'dompurify'
+import { ref, watch, type Ref } from 'vue'
 import 'highlight.js/styles/github-dark.css'
 
 const md = new MarkdownIt({
@@ -24,4 +25,48 @@ const md = new MarkdownIt({
 export function renderMarkdown(src: string): string {
   if (!src) return ''
   return DOMPurify.sanitize(md.render(src), { ADD_ATTR: ['target'] })
+}
+
+/**
+ * 流式消息节流渲染:markdown 全量重渲(md.render + DOMPurify + hljs)是高频 delta 下
+ * 的性能热点——流式期间按 intervalMs 节流,isFinal() 为真(轮结束)时立即终渲保证准确。
+ * 须在组件 setup 内调用。
+ */
+export function useThrottledMarkdown(
+  getSrc: () => string,
+  isFinal: () => boolean,
+  intervalMs = 80,
+): Readonly<Ref<string>> {
+  const html = ref('')
+  const flush = () => {
+    html.value = renderMarkdown(getSrc())
+  }
+  let timer: number | null = null
+  let pending = false
+  watch(
+    getSrc,
+    () => {
+      if (isFinal()) {
+        if (timer != null) {
+          window.clearTimeout(timer)
+          timer = null
+        }
+        pending = false
+        flush()
+        return
+      }
+      pending = true
+      if (timer == null) {
+        timer = window.setTimeout(() => {
+          timer = null
+          if (pending) {
+            pending = false
+            flush()
+          }
+        }, intervalMs)
+      }
+    },
+    { immediate: true },
+  )
+  return html as Readonly<Ref<string>>
 }

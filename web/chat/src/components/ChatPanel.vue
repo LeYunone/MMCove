@@ -55,9 +55,10 @@ async function newChat() {
         :disabled="!chat.currentSessionId"
         @keydown="onKeydown"
       />
+      <el-button v-if="chat.streaming" type="danger" plain @click="chat.stop()">停止</el-button>
       <el-button
+        v-else
         type="primary"
-        :loading="chat.streaming"
         :disabled="!input.trim() || !chat.currentSessionId"
         @click="send"
       >

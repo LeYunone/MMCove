@@ -1,14 +1,8 @@
 import { defineStore } from 'pinia'
 import { sessionApi, type Session, type SessionMessage } from '@/api/sessions'
-import { streamChat, type ChatMessage } from '@/api/chat'
-
-interface ChatMsg {
-  role: 'user' | 'assistant' | 'system'
-  content: string
-  thinking?: string
-  pending?: boolean
-  error?: boolean
-}
+import { streamChat } from '@/api/chat'
+import type { ChatMsg } from '@/types/chat'
+import { applyEvent, newReduceCtx } from '@/utils/eventReducer'
 
 interface State {
   sessions: Session[]
@@ -16,6 +10,10 @@ interface State {
   messagesBySession: Record<string, ChatMsg[]>
   loading: boolean
   streaming: boolean
+  abortCtrl: AbortController | null
+  /** SSE 事件游标(sessionId → lastEventId)。仅同页会话内的断线增量重连用;
+   *  刷新不持久化(后端 500ms 批量刷盘,增量可能漏),恢复一律全量重放。 */
+  lastEventIdBySession: Record<string, string | undefined>
 }
 
 export const useChatStore = defineStore('chat', {
@@ -25,6 +23,8 @@ export const useChatStore = defineStore('chat', {
     messagesBySession: {},
     loading: false,
     streaming: false,
+    abortCtrl: null,
+    lastEventIdBySession: {},
   }),
   getters: {
     currentMessages(s): ChatMsg[] {
@@ -46,7 +46,12 @@ export const useChatStore = defineStore('chat', {
       if (!this.messagesBySession[id]) {
         try {
           const msgs = (await sessionApi.messages(id)) || []
-          this.messagesBySession[id] = msgs.map((m: SessionMessage) => ({ role: m.role, content: m.content }))
+          this.messagesBySession[id] = msgs.map((m: SessionMessage, i: number) => ({
+            id: `ar_${i}`,
+            role: m.role,
+            content: m.content,
+            ts: m.createdAt ? Date.parse(m.createdAt) || Date.now() : Date.now(),
+          }))
         } catch {
           this.messagesBySession[id] = []
         }
@@ -63,11 +68,24 @@ export const useChatStore = defineStore('chat', {
       await sessionApi.remove(id)
       this.sessions = this.sessions.filter((s) => s.sessionId !== id)
       delete this.messagesBySession[id]
+      delete this.lastEventIdBySession[id]
       if (this.currentSessionId === id) this.currentSessionId = this.sessions[0]?.sessionId ?? null
     },
     pushLocal(id: string, msg: ChatMsg) {
       if (!this.messagesBySession[id]) this.messagesBySession[id] = []
       this.messagesBySession[id].push(msg)
+    },
+    /** 停止生成:abort 流 + 当前轮标记 aborted(后端虚拟线程会继续跑完,游标不用于增量) */
+    stop() {
+      this.abortCtrl?.abort()
+      const arr = this.currentSessionId ? this.messagesBySession[this.currentSessionId] : null
+      const last = arr?.at(-1)
+      if (last && last.role === 'assistant' && last.pending) {
+        last.pending = false
+        last.aborted = true
+      }
+      this.streaming = false
+      this.abortCtrl = null
     },
     async send(text: string) {
       const content = text.trim()
@@ -76,36 +94,38 @@ export const useChatStore = defineStore('chat', {
       let sessionId = this.currentSessionId
       if (!sessionId) sessionId = await this.newSession()
 
-      this.pushLocal(sessionId, { role: 'user', content })
-      const assistant: ChatMsg = { role: 'assistant', content: '', thinking: '', pending: true }
+      const now = Date.now()
+      this.pushLocal(sessionId, { id: `u_${now}`, role: 'user', content, ts: now })
+      // 直接持有 state 内 reactive 对象引用,reducer 原地突变即视图响应(消除旧闭包突变隐患)
+      const assistant: ChatMsg = { id: `a_${now}`, role: 'assistant', content: '', ts: now, pending: true }
       this.pushLocal(sessionId, assistant)
+
+      const ctx = newReduceCtx()
+      ctx.draft = { msg: assistant, panelCards: [] }
+
       this.streaming = true
-
-      // 用本地历史构造上下文（无状态友好；后端可再用 sessionId 关联）
-      const history: ChatMessage[] = this.messagesBySession[sessionId]
-        .filter((m) => !m.pending && m.content)
-        .map((m) => ({ role: m.role, content: m.content }))
-
+      this.abortCtrl = new AbortController()
       await streamChat(
-        { messages: history, sessionId },
+        { sessionId, message: content },
         {
-          onDelta: (t) => {
-            assistant.pending = false
-            assistant.content += t
+          onEvent: (ev) => {
+            applyEvent(ctx, ev)
+            // panel 卡片流:#3 接入 render store 后在此转交(ctx.draft.panelCards)
           },
-          onThinking: (t) => {
-            assistant.thinking = (assistant.thinking || '') + t
+          onDone: (lastId) => {
+            this.lastEventIdBySession[sessionId!] = lastId ?? ctx.lastEventId
           },
-          onError: (msg) => {
-            assistant.pending = false
+          onError: (e) => {
             assistant.error = true
-            assistant.content = assistant.content || `⚠️ ${msg}`
+            assistant.content = assistant.content || `⚠️ ${e.message}`
           },
         },
+        this.abortCtrl.signal,
       )
 
       assistant.pending = false
       this.streaming = false
+      this.abortCtrl = null
 
       // 用首条消息更新会话标题
       if (this.sessions.find((s) => s.sessionId === sessionId)?.title === '新对话') {
