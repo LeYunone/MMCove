@@ -1,5 +1,7 @@
 package com.mmcove.agent.mcp;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -13,6 +15,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
@@ -23,7 +28,10 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class MmcoveMcpTools {
+
+    private final ObjectMapper objectMapper;
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -34,23 +42,26 @@ public class MmcoveMcpTools {
 
     /**
      * 查询天气 — 演示外部 API 调用类工具。
-     * 实际生产中替换为真实天气 API 调用。
+     * 实际生产中替换为真实天气 API 调用。返回 JSON(供 renderUi weather-card 渲染)。
      */
-    @Tool(description = "查询指定城市的天气预报信息，包括温度、天气状况、湿度等。如果用户没有明确指定城市，不要调用此工具，必须先询问用户所在城市。禁止猜测或使用默认城市。")
+    @Tool(description = "查询指定城市的天气预报信息,返回 JSON(city/weather/tempLow/tempHigh/humidity/wind/windLevel)。"
+            + "查询成功后应调用 renderUi 渲染 weather-card 组件,把这些字段填入 props。"
+            + "如果用户没有明确指定城市,不要调用此工具,必须先询问用户所在城市。禁止猜测或使用默认城市。")
     public String queryWeather(
             @ToolParam(description = "用户明确指定的城市名称，如 '北京'、'上海'、'深圳'、'London'。如果用户未提供，不要猜测，必须先向用户询问。") String city) {
         log.info("[MCP] 查询天气: city={}", city);
 
         // TODO: 替换为真实天气 API
-        String weather = WEATHER_TYPES[random.nextInt(WEATHER_TYPES.length)];
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("city", city);
+        resp.put("weather", WEATHER_TYPES[random.nextInt(WEATHER_TYPES.length)]);
         int tempHigh = 15 + random.nextInt(20);
-        int tempLow = tempHigh - 5 - random.nextInt(10);
-        int humidity = 30 + random.nextInt(50);
-        String wind = WIND_DIRS[random.nextInt(WIND_DIRS.length)];
-        int windLevel = 1 + random.nextInt(5);
-
-        return String.format("%s 天气预报：%n天气：%s%n温度：%d°C ~ %d°C%n湿度：%d%%%n风力：%s %d级",
-                city, weather, tempLow, tempHigh, humidity, wind, windLevel);
+        resp.put("tempLow", tempHigh - 5 - random.nextInt(10));
+        resp.put("tempHigh", tempHigh);
+        resp.put("humidity", 30 + random.nextInt(50));
+        resp.put("wind", WIND_DIRS[random.nextInt(WIND_DIRS.length)]);
+        resp.put("windLevel", 1 + random.nextInt(5));
+        return toJson(resp);
     }
 
     /**
@@ -227,39 +238,62 @@ public class MmcoveMcpTools {
     }
 
     /**
-     * 查询订单 — 演示业务数据查询类工具。
-     * 这是后续真实业务工具的模板。
+     * 查询订单 — 演示业务数据查询类工具(返回 JSON,供 renderUi order-card 渲染)。
      */
-    @Tool(description = "根据订单号查询订单详情，包括订单状态、金额、商品信息")
+    @Tool(description = "查询订单:订单号必填时返回单订单 JSON(orderId/status/amount/item/address/updatedAt),"
+            + "订单号留空时返回最近订单列表 JSON({orders:[...]})(最多5条)。"
+            + "查询成功后应调用 renderUi 渲染 order-card 组件:单订单把字段平铺进 props,列表把 orders 数组传入。")
     public String queryOrder(
-            @ToolParam(description = "订单编号") String orderId) {
+            @ToolParam(description = "订单编号;用户要求看订单列表/最近订单时可留空", required = false) String orderId) {
         log.info("[MCP] 查询订单: orderId={}", orderId);
 
-        return String.format("""
-                订单详情：
-                - 订单号：%s
-                - 状态：已发货
-                - 金额：¥299.00
-                - 商品：示例商品A × 1
-                - 收货地址：北京市朝阳区xx路xx号
-                - 下单时间：2026-04-15 10:30:00
-                （当前为模拟数据，接入真实业务后返回实际订单信息）""", orderId);
+        if (orderId == null || orderId.isBlank()) {
+            Map<String, Object> resp = new LinkedHashMap<>();
+            List<Map<String, Object>> orders = new java.util.ArrayList<>();
+            String[] statuses = {"已发货", "已完成", "待付款", "运输中"};
+            for (int i = 1; i <= 5; i++) {
+                orders.add(mockOrder("SOC2026" + (1000 + i), statuses[random.nextInt(statuses.length)]));
+            }
+            resp.put("orders", orders);
+            return toJson(resp);
+        }
+        return toJson(mockOrder(orderId.trim(), "已发货"));
+    }
+
+    private Map<String, Object> mockOrder(String orderId, String status) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("orderId", orderId);
+        o.put("status", status);
+        o.put("amount", String.format("%.2f", 99 + random.nextInt(900)));
+        o.put("item", "示例商品" + (char) ('A' + random.nextInt(6)) + " × " + (1 + random.nextInt(3)));
+        o.put("address", "北京市朝阳区xx路xx号");
+        o.put("updatedAt", LocalDateTime.now().minusHours(random.nextInt(72)).format(FORMATTER));
+        return o;
     }
 
     /**
-     * 查询库存 — 演示业务数据查询类工具。
+     * 查询库存 — 演示业务数据查询类工具(返回 JSON,供 renderUi inventory-card 渲染)。
      */
-    @Tool(description = "查询指定商品的库存数量和仓库位置")
+    @Tool(description = "查询指定商品的库存数量和仓库位置,返回 JSON(product/stock/warehouse)。"
+            + "查询成功后应调用 renderUi 渲染 inventory-card 组件(单商品字段平铺;多商品多次查询时传 items 数组)。")
     public String queryInventory(
             @ToolParam(description = "商品名称或SKU编号") String product) {
         log.info("[MCP] 查询库存: product={}", product);
 
-        int stock = 50 + random.nextInt(200);
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("product", product);
+        resp.put("stock", 50 + random.nextInt(200));
         String[] warehouses = {"北京仓", "上海仓", "广州仓"};
-        String warehouse = warehouses[random.nextInt(warehouses.length)];
+        resp.put("warehouse", warehouses[random.nextInt(warehouses.length)]);
+        return toJson(resp);
+    }
 
-        return String.format("商品「%s」库存信息：%n库存数量：%d%n所在仓库：%s",
-                product, stock, warehouse);
+    private String toJson(Object o) {
+        try {
+            return objectMapper.writeValueAsString(o);
+        } catch (Exception e) {
+            return "{\"error\":\"JSON 序列化失败: " + e.getMessage() + "\"}";
+        }
     }
 
     // ==================== 表达式求值器 ====================

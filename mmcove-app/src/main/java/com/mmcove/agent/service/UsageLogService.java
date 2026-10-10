@@ -228,6 +228,63 @@ public class UsageLogService {
         return usageLogMapper.selectMaps(wrapper);
     }
 
+    // ==================== 用户维度聚合(chat-data 自取数用) ====================
+
+    /**
+     * 按用户聚合概览:今日 tokens/requests + 累计 tokens/requests。
+     * 供 ChatDataController(/api/chat-data/usage-summary)消费,仅统计当前用户自己的用量。
+     */
+    public Map<String, Object> getUserOverviewStats(String userId) {
+        Map<String, Object> result = new HashMap<>();
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+
+        // 累计
+        QueryWrapper<ApiTokenUsageLog> totalWrapper = new QueryWrapper<>();
+        totalWrapper.select(
+                "COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) AS total_tokens",
+                "COUNT(*) AS total_requests"
+        ).eq("user_id", userId);
+        List<Map<String, Object>> totalRows = usageLogMapper.selectMaps(totalWrapper);
+        if (totalRows != null && !totalRows.isEmpty()) {
+            result.putAll(totalRows.get(0));
+        } else {
+            result.put("total_tokens", 0);
+            result.put("total_requests", 0);
+        }
+
+        // 今日(独立查询,条件走参数化 ge,避免拼接日期字面量)
+        QueryWrapper<ApiTokenUsageLog> todayWrapper = new QueryWrapper<>();
+        todayWrapper.select(
+                "COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) AS today_tokens",
+                "COUNT(*) AS today_requests"
+        ).eq("user_id", userId).ge("created_at", todayStart);
+        List<Map<String, Object>> todayRows = usageLogMapper.selectMaps(todayWrapper);
+        if (todayRows != null && !todayRows.isEmpty()) {
+            result.putAll(todayRows.get(0));
+        } else {
+            result.put("today_tokens", 0);
+            result.put("today_requests", 0);
+        }
+        return result;
+    }
+
+    /**
+     * 按用户+按日聚合(最近 N 天,缺数据的天不出行,由前端补零)。
+     */
+    public List<Map<String, Object>> getUserDailyStats(String userId, int days) {
+        LocalDateTime startDate = LocalDate.now().minusDays(days - 1).atStartOfDay();
+        QueryWrapper<ApiTokenUsageLog> wrapper = new QueryWrapper<>();
+        wrapper.select(
+                "DATE(created_at) AS stat_date",
+                "COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) AS tokens",
+                "COUNT(*) AS requests"
+        ).eq("user_id", userId)
+         .ge("created_at", startDate)
+         .groupBy("DATE(created_at)")
+         .orderByAsc("DATE(created_at)");
+        return usageLogMapper.selectMaps(wrapper);
+    }
+
     /**
      * 按模型统计：每个模型的 tokens、requests、quotaUsed。
      */
