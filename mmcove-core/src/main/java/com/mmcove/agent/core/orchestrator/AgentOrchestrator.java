@@ -194,7 +194,6 @@ public class AgentOrchestrator {
 
             AgentDefinition agent = agentRouter.detectAgent(userMessage, currentAgentId);
             routeKnowledgeBaseIfPresent(userMessage, agent.getAgentId());
-        routeKnowledgeBaseIfPresent(userMessage, agent.getAgentId());
 
             if (existingConversation != null
                     && (existingConversation.getAgentType() == null || existingConversation.getAgentType().isBlank())) {
@@ -246,7 +245,6 @@ public class AgentOrchestrator {
 
             AgentDefinition agent = agentRouter.detectAgent(userMessage, currentAgentId);
             routeKnowledgeBaseIfPresent(userMessage, agent.getAgentId());
-        routeKnowledgeBaseIfPresent(userMessage, agent.getAgentId());
 
             if (existingConversation != null
                     && (existingConversation.getAgentType() == null || existingConversation.getAgentType().isBlank())) {

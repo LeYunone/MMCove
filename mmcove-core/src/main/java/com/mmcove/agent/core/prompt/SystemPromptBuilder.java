@@ -34,6 +34,26 @@ public class SystemPromptBuilder {
             判断不准时,宁可拒答,也不要调用看起来无关的工具。
             """;
 
+    /**
+     * 可渲染组件清单(Agentic UI):与前端 web/chat 组件注册表人工同步
+     * (src/components/render/registry.ts 的 RENDER_COMPONENTS),新增组件两端同步维护。
+     * 告知 LLM 何时调 renderUi、props 怎么填;数据类卡片先调查询工具取数再填 props,
+     * 自取数卡片(usage-chart/kb-explorer)props 留空即可。
+     */
+    private static final String UI_RENDER_COMPONENTS = """
+
+            ===== 可渲染组件清单(Agentic UI) =====
+            你可以通过 renderUi 工具指令前端在对话中渲染以下组件(组件会代替大段文字展示,更直观):
+            - weather-card: 天气信息卡(target=inline)。props: {city, weather, tempLow, tempHigh, humidity, wind, windLevel}。先调 queryWeather 取数再填入。
+            - order-card: 订单信息卡(target=inline)。props: {orderId, status, amount, item, address, updatedAt};查多个订单时传 {orders:[上述字段数组]}。
+            - inventory-card: 库存表格(target=panel)。props: {product, stock, warehouse};多商品时传 {items:[上述字段数组]}。先调 queryInventory 取数。
+            - usage-chart: 用户用量看板(target=panel,组件自取数)。props 留空 {} 即可,适用于「我的用量/我用了多少 token」类问题。
+            - kb-explorer: 知识库浏览器(target=panel,组件自取数)。props 可选 {keyword}。适用于「有哪些知识库/查看知识库」类问题。
+            - vibe-run-card: AI 编程流水线任务卡(target=inline)。由 composeVibe 工具自动产生,不要手工调 renderUi 渲染它。
+            渲染成功后用一两句话说明已展示的内容即可,不要把卡片里的数据再复述成大段文字。
+            用户意图不明确或组件不在清单时,不要调 renderUi。
+            """;
+
     private static final String DEFAULT_SYSTEM_PROMPT = """
             你是一个由 Mmcove AI Agent 驱动的智能 AI 助手。
             你可以帮助用户完成各种任务并回答问题。
@@ -55,9 +75,9 @@ public class SystemPromptBuilder {
 
     public String build(String customPrompt) {
         if (customPrompt == null || customPrompt.isBlank()) {
-            return build() + CAPABILITY_BOUNDARY + RETRY_RULE;
+            return build() + CAPABILITY_BOUNDARY + UI_RENDER_COMPONENTS + RETRY_RULE;
         }
-        return customPrompt + CAPABILITY_BOUNDARY + RETRY_RULE;
+        return customPrompt + CAPABILITY_BOUNDARY + UI_RENDER_COMPONENTS + RETRY_RULE;
     }
 
     /**
