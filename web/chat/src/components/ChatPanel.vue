@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { ref, nextTick, watch } from 'vue'
+import { computed, ref, nextTick, watch } from 'vue'
 import { useChatStore } from '@/stores/chat'
 import ChatMessage from './ChatMessage.vue'
 
 const chat = useChatStore()
 const input = ref('')
 const listEl = ref<HTMLElement>()
+
+/** 会话恢复提示:restoring 显进度,failed 提示降级 */
+const restoreHint = computed(() => {
+  const st = chat.restoreState[chat.currentSessionId ?? '']
+  if (st === 'restoring') return '正在恢复会话:思考链与渲染卡片重建中…'
+  if (st === 'failed') return '会话事件恢复失败,仅显示消息正文'
+  return ''
+})
 
 async function send() {
   const text = input.value
@@ -38,6 +46,7 @@ async function newChat() {
 <template>
   <div class="panel">
     <div ref="listEl" class="msg-list">
+      <div v-if="restoreHint" class="restore-hint">{{ restoreHint }}</div>
       <div v-if="!chat.currentMessages.length" class="empty">
         <div class="big">MMCove AI</div>
         <div class="sub">{{ chat.currentSessionId ? '开始输入你的问题' : '点击「新建对话」开始' }}</div>
@@ -99,6 +108,15 @@ async function newChat() {
 }
 .empty .sub {
   margin-bottom: 10px;
+}
+.restore-hint {
+  margin: 6px auto;
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  width: fit-content;
 }
 .input-bar {
   flex: 0 0 auto;
