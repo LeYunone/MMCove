@@ -79,6 +79,16 @@ function payloadText(p: unknown): string {
   return ''
 }
 
+/** expiresAt 归一:兼容 epoch 毫秒与 ISO 字符串两种后端形态,解析失败返回 undefined(按钮不倒计时) */
+function parseExpires(v: unknown): number | undefined {
+  if (v == null) return undefined
+  if (typeof v === 'number') return v > 0 ? v : undefined
+  const n = Number(v)
+  if (!Number.isNaN(n) && n > 0) return n
+  const t = Date.parse(String(v))
+  return Number.isNaN(t) ? undefined : t
+}
+
 /** 单事件规约(纯逻辑,无 I/O 无 store 依赖;只突变传入 ctx) */
 export function applyEvent(ctx: ReduceCtx, ev: SseEvent, now: number = Date.now()): void {
   if (ev.id) ctx.lastEventId = ev.id
@@ -212,7 +222,7 @@ function applyEnvelope(ctx: ReduceCtx, env: SseEnvelope, now: number): void {
         label: '确认执行',
         summary: p.summary,
         confirmationToken: p.confirmationToken,
-        expiresAt: p.expiresAt ? Number(p.expiresAt) : undefined,
+        expiresAt: parseExpires(p.expiresAt),
       })
       break
     }
@@ -239,7 +249,7 @@ function applyUiRender(
       label: '确认执行',
       summary: props.summary ?? p.summary,
       confirmationToken: props.confirmationToken ?? p.confirmationToken,
-      expiresAt: props.expiresAt ? Number(props.expiresAt) : undefined,
+      expiresAt: parseExpires(props.expiresAt ?? p.expiresAt),
     })
     return
   }
