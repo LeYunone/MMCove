@@ -163,12 +163,14 @@ export const useChatStore = defineStore('chat', {
 
       const now = Date.now()
       this.pushLocal(sessionId, { id: `u_${now}`, role: 'user', content, ts: now })
-      // 直接持有 state 内 reactive 对象引用,reducer 原地突变即视图响应(消除旧闭包突变隐患)
       const assistant: ChatMsg = { id: `a_${now}`, role: 'assistant', content: '', ts: now, pending: true }
       this.pushLocal(sessionId, assistant)
+      // 关键:push 后从 reactive 数组取回代理引用。Vue3 直接改原始对象不经过 Proxy,
+      // 流式回调里逐字段突变(闭包持有的原始对象)不会触发渲染——必须改代理。
+      const live = this.messagesBySession[sessionId]!.at(-1)!
 
       const ctx = newReduceCtx()
-      ctx.draft = { msg: assistant, panelCards: [] }
+      ctx.draft = { msg: live, panelCards: [] }
 
       this.streaming = true
       this.abortCtrl = new AbortController()
@@ -188,14 +190,14 @@ export const useChatStore = defineStore('chat', {
             this.lastEventIdBySession[sessionId!] = lastId ?? ctx.lastEventId
           },
           onError: (e) => {
-            assistant.error = true
-            assistant.content = assistant.content || `⚠️ ${e.message}`
+            live.error = true
+            live.content = live.content || `⚠️ ${e.message}`
           },
         },
         this.abortCtrl.signal,
       )
 
-      assistant.pending = false
+      live.pending = false
       this.streaming = false
       this.abortCtrl = null
 

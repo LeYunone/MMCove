@@ -5,7 +5,7 @@ import { useViewport } from '@/composables/useViewport'
 
 const auth = useAuthStore()
 const router = useRouter()
-const { isWide, isTablet, leftDrawerOpen, panelFolded, boardBadge } = useViewport()
+const { isWide, isTablet, leftDrawerOpen, rightDrawerOpen, panelFolded, boardBadge } = useViewport()
 
 async function logout() {
   await auth.logout()

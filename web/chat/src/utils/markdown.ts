@@ -4,12 +4,12 @@ import DOMPurify from 'dompurify'
 import { ref, watch, type Ref } from 'vue'
 import 'highlight.js/styles/github-dark.css'
 
-const md = new MarkdownIt({
+const md: MarkdownIt = new MarkdownIt({
   html: false,
   linkify: true,
   typographer: true,
   breaks: true,
-  highlight(str: string, lang: string) {
+  highlight(str: string, lang: string): string {
     if (lang && hljs.getLanguage(lang)) {
       try {
         return `<pre class="hljs"><code>${hljs.highlight(str, { language: lang }).value}</code></pre>`

@@ -2,7 +2,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// MMCove 聊天端：开发期代理后端 :8808；生产构建产物直出后端 static/chat（base '/'）
+// MMCove 聊天端：开发期代理后端(MMCOVE_DEV_BACKEND,默认 :8809);生产构建产物直出后端 static/chat(base '/')
+const backend = process.env.MMCOVE_DEV_BACKEND || 'http://localhost:8809'
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -12,9 +13,9 @@ export default defineConfig({
     port: 4008,
     host: true,
     proxy: {
-      '/api': { target: 'http://localhost:8808', changeOrigin: true },
-      '/v1': { target: 'http://localhost:8808', changeOrigin: true },
-      '/flux-images': { target: 'http://localhost:8808', changeOrigin: true },
+      '/api': { target: backend, changeOrigin: true },
+      '/v1': { target: backend, changeOrigin: true },
+      '/flux-images': { target: backend, changeOrigin: true },
     },
   },
   build: {

@@ -3,7 +3,7 @@ import { computed, ref, nextTick, watch } from 'vue'
 import { useChatStore } from '@/stores/chat'
 import { useRenderStore } from '@/stores/render'
 import { useViewport } from '@/composables/useViewport'
-import { QUICK_CHIPS, type WorkbenchCommand } from '@/config/commands'
+import { COMMANDS, QUICK_CHIPS, type WorkbenchCommand } from '@/config/commands'
 import ChatMessage from './ChatMessage.vue'
 import CommandMenu from './chat/CommandMenu.vue'
 import QuickChips from './chat/QuickChips.vue'
@@ -24,7 +24,11 @@ const restoreHint = computed(() => {
   return ''
 })
 
-const menuOpen = computed(() => (cmdMenu.value?.items.length ?? 0) > 0 && !chat.streaming)
+/** 菜单激活态本地判定(不依赖子组件 expose——ComputedRef 经模板 ref 不自动解包,曾致 Enter 永不选命令) */
+const menuOpen = computed(() => {
+  const v = input.value.trim()
+  return !chat.streaming && v.startsWith('/') && COMMANDS.some((c) => c.cmd.startsWith(v))
+})
 
 async function send() {
   const text = input.value
