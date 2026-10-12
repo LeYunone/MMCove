@@ -41,6 +41,15 @@ public class VibeRunRepository {
         return Optional.ofNullable(vibeRunMapper.selectOne(wrapper));
     }
 
+    /** 对话内上报兜底:全局最近活跃实例(不限产品线;模型偶发幻觉 runId 时自动纠正) */
+    public Optional<VibeRun> findLatestRunningAnyLine() {
+        LambdaQueryWrapper<VibeRun> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(VibeRun::getStatus, "RUNNING")
+                .orderByDesc(VibeRun::getId)
+                .last("LIMIT 1");
+        return Optional.ofNullable(vibeRunMapper.selectOne(wrapper));
+    }
+
     /**
      * getRunContext 兜底(带归属隔离):同产品线下,优先取当前调用方(token)自己的最近活跃实例,
      * 防止跨调用方劫持;无归属或无本方实例时回退全产品线查询。

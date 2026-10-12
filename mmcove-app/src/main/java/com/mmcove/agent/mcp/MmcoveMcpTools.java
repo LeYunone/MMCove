@@ -264,7 +264,7 @@ public class MmcoveMcpTools {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("orderId", orderId);
         o.put("status", status);
-        o.put("amount", String.format("%.2f", 99 + random.nextInt(900)));
+        o.put("amount", String.format("%.2f", 99 + random.nextInt(900) * 0.1));
         o.put("item", "示例商品" + (char) ('A' + random.nextInt(6)) + " × " + (1 + random.nextInt(3)));
         o.put("address", "北京市朝阳区xx路xx号");
         o.put("updatedAt", LocalDateTime.now().minusHours(random.nextInt(72)).format(FORMATTER));

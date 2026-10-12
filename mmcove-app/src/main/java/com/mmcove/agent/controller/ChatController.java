@@ -100,19 +100,22 @@ public class ChatController {
             groupName = tokenContext.getGroupName();
         }
 
-        // 如果指定了 model，解析动态渠道
-        if (model != null && !model.isEmpty()) {
-            resolveAndSetDynamicChannel(groupName, model);
-        }
+        // 解析渠道路由:指定了 model 按模型选;未指定按分组取默认能力(开箱即用,避免落到空系统渠道)
+        resolveAndSetDynamicChannel(groupName, model);
 
         // 3. 执行流式对话
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
         final String finalGroupName = groupName;
         // 虚拟线程不继承 ThreadLocal:拍快照,在异步任务体首行恢复,让 MCP 工具拿到平台身份
         final PlatformUserContext.Snapshot platformSnapshot = PlatformUserContext.snapshot();
+        // 渠道快照同理:DynamicChannelHolder 在本线程 set,虚拟线程/编排链路读不到会落回默认渠道(打向 api.openai.com)
+        final DynamicChannelHolder.ResolvedChannel channelSnapshot = DynamicChannelHolder.get();
 
         executor.execute(() -> {
             PlatformUserContext.restore(platformSnapshot);
+            if (channelSnapshot != null) {
+                DynamicChannelHolder.set(channelSnapshot.chatModel(), channelSnapshot.modelName(), channelSnapshot.channelType());
+            }
             try {
                 agentOrchestrator.orchestrateStream(sessionId, message, emitter, finalGroupName)
                         .subscribe(
@@ -354,14 +357,17 @@ public class ChatController {
      * 解析动态渠道并设置到 DynamicChannelHolder。
      */
     private void resolveAndSetDynamicChannel(String groupName, String modelName) {
-        if (modelName == null || modelName.isEmpty()) {
-            return;
-        }
         if (groupName == null || groupName.isEmpty()) {
             groupName = "default";
         }
         try {
-            ChannelLoadBalancer.SelectedChannel selected = channelLoadBalancer.selectChannel(groupName, modelName, 0);
+            ChannelLoadBalancer.SelectedChannel selected;
+            if (modelName == null || modelName.isEmpty()) {
+                // 未选模型:按分组取优先级最高的能力作为默认(开箱即用,避免落到空 base_url 的系统渠道)
+                selected = channelLoadBalancer.selectDefaultByGroup(groupName);
+            } else {
+                selected = channelLoadBalancer.selectChannel(groupName, modelName, 0);
+            }
             if (selected != null && selected.channel() != null) {
                 String mappedModel = applyModelMapping(selected.channel(), selected.model());
                 var chatModel = dynamicChatModelFactory.getOrCreate(selected.channel());
@@ -370,7 +376,7 @@ public class ChatController {
                         groupName, selected.model(), mappedModel, selected.channel().getId());
             }
         } catch (Exception e) {
-            log.warn("[Chat] 动态渠道解析失败，将使用默认渠道: {}", e.getMessage());
+            log.warn("[Chat] 动态渠道解析失败，将使用默认渠道: ", e);
         }
     }
 

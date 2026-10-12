@@ -72,20 +72,29 @@ public class VibeTools {
 
     @Tool(description = "【上报流水线阶段进度】按提示词完成一个阶段后调用,前端任务卡会原地推进进度。"
             + "status 取值:starting(开始)/completed(完成)/failed(失败)。"
+            + "runId 必须用任务卡 props 里的数字 runId(不要凭记忆猜测)。"
             + "有阶段产物(分析报告/方案/代码等)时传 artifactTitle+artifactContent 一并存档。")
     public String reportVibeStage(
-            @ToolParam(description = "执行实例 ID(composeVibe 返回卡片上的 runId)") Long runId,
+            @ToolParam(description = "执行实例 ID(composeVibe 返回卡片上的 runId 数字;记不清可传空,自动定位最近进行中的实例)") String runId,
             @ToolParam(description = "阶段编码,如 requirement-analysis / tech-design / fix-implement") String stageCode,
             @ToolParam(description = "starting/completed/failed") String status,
             @ToolParam(description = "一句话进度说明", required = false) String summary,
             @ToolParam(description = "阶段产物标题(有产物时传)", required = false) String artifactTitle,
             @ToolParam(description = "阶段产物内容(markdown 文本)", required = false) String artifactContent) {
         try {
-            var report = vibeRunService.reportStage(String.valueOf(runId), stageCode, status,
+            // runId 容错:支持数字 id / runCode(RUN-xxx) / 空(自动定位最近进行中的实例,模型偶发幻觉 runId)
+            var runOpt = resolveRun(runId);
+            if (runOpt.isEmpty()) {
+                return err("没有进行中的流水线实例,请先调用 composeVibe 创建");
+            }
+            var target = runOpt.get();
+            // VibeRunService.reportStage 的 runId 参数语义是 runCode
+            var report = vibeRunService.reportStage(target.getRunCode(), stageCode, status,
                     summary, artifactTitle, artifactContent);
-            var run = vibeRunRepository.findById(runId).orElse(null);
+            var run = vibeRunRepository.findById(target.getId()).orElse(target);
+            Long resolvedId = target.getId();
             Map<String, Object> props = new LinkedHashMap<>();
-            props.put("runId", runId);
+            props.put("runId", resolvedId);
             props.put("runCode", report.runCode());
             props.put("pipelineName", run != null ? pipelineNameOf(run.getPipelineId()) : null);
             props.put("stageCount", report.totalStages());
@@ -103,14 +112,35 @@ public class VibeTools {
                 props.put("artifactWarning", report.artifactWarning());
             }
             log.info("[VibeTools] reportVibeStage: run={}, {} -> {}, {}/{}",
-                    runId, stageCode, status, report.completedStages(), report.totalStages());
-            return uiRender("vibe-run-card", props, "vibe_" + runId,
+                    resolvedId, stageCode, status, report.completedStages(), report.totalStages());
+            return uiRender("vibe-run-card", props, "vibe_" + resolvedId,
                     "AI 编程流水线 · " + (report.completedStages()) + "/" + report.totalStages(),
                     summary);
         } catch (Exception e) {
             log.warn("[VibeTools] reportVibeStage 失败: {}", e.getMessage());
             return err("进度上报失败: " + e.getMessage());
         }
+    }
+
+    /** runId 容错解析:数字 id / runCode(RUN-xxx) / 空 → Optional<VibeRun>;查不到回退最近进行中的实例 */
+    private java.util.Optional<com.mmcove.agent.common.model.entity.VibeRun> resolveRun(String runId) {
+        if (runId != null && !runId.isBlank()) {
+            String t = runId.trim();
+            try {
+                Long id = Long.parseLong(t);
+                var byId = vibeRunRepository.findById(id);
+                if (byId.isPresent()) {
+                    return byId;
+                }
+            } catch (NumberFormatException ignored) {
+                // 非数字,按 runCode 试
+            }
+            var byCode = vibeRunRepository.findByRunCode(t);
+            if (byCode.isPresent()) {
+                return byCode;
+            }
+        }
+        return vibeRunRepository.findLatestRunningAnyLine();
     }
 
     // ==================== 内部辅助 ====================
