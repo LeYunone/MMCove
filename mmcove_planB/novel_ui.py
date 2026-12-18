@@ -2390,6 +2390,61 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 .rv-zi.goods{color:var(--goods);border-color:var(--goods-line);background:var(--goods-soft)}
 .rv-item .tt{font:800 14px/1.4 var(--serif)}
 .rv-item .ss{font-size:12px;color:var(--ink2);margin-top:2px}
+/* ============ 移动端适配（≤768px 底部导航 + 单列版面） ============ */
+.bnav{display:none}
+@media(max-width:768px){
+ .side{display:none}
+ .main{margin-left:0}
+ .top{padding:0 14px;height:50px}
+ .top h1{font-size:15px}
+ .top .pill{display:none}
+ .inbox-btn{padding:8px 12px;font-size:12.5px;min-height:36px}
+ .seal-btn{padding:9px 18px;font-size:13.5px}
+ .wrap{padding:14px 12px calc(24px + 92px)}
+ .kpis{grid-template-columns:repeat(3,1fr);gap:8px}
+ .kpi{padding:11px 12px}.kpi .v{font-size:19px}
+ .repo-grid{grid-template-columns:1fr}
+ table.tb{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .tb th,.tb td{white-space:nowrap}
+ .tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+ .tabs::-webkit-scrollbar{display:none}
+ .tab{padding:8px 12px;white-space:nowrap}
+ .rowform{grid-template-columns:1fr;gap:6px}
+ .rowform select{width:100%;min-width:0}
+ .modes{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+ .fin,input,select,textarea{font-size:16px}
+ .fin{padding:10px 12px}
+ .btn{min-height:38px}
+ .btn.sm{min-height:32px}
+ .ch{padding:12px 14px 4px}
+ .cb{padding:10px 14px 14px}
+ .modal{padding:14px 8px}
+ .mbox{width:100%}
+ .mbody{padding:14px;max-height:62vh}
+ .mfoot{flex-wrap:wrap}.mfoot .btn{flex:1;min-width:110px}
+ .readwrap{flex-direction:column;height:calc(100vh - 150px);gap:8px}
+ .toc{width:100%;max-height:130px}
+ .reader{padding:18px}
+ .prose{font-size:16px;line-height:2}
+ .stepc{padding:12px 13px}
+ .outrow{flex-wrap:wrap}
+ .rv-item{flex-wrap:wrap}
+ #bl-theme{width:100% !important}
+ .toast{left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:none}
+ .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(64,52,22,.08);padding:5px 6px calc(5px + env(safe-area-inset-bottom));justify-content:space-around}
+ .bn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;font-size:10.5px;color:var(--ink2);padding:5px 8px;min-width:56px;border-radius:10px;transition:color .15s}
+ .bn .zi{width:30px;height:30px;font:700 14px/1 var(--serif);border:1px solid var(--line2);background:var(--card);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2);transition:all .15s}
+ .bn.on{color:var(--seal-deep);font-weight:700}
+ .bn.on .zi{border-color:var(--seal-line);color:var(--seal);background:var(--seal-soft)}
+ .bn .cnt{position:absolute;top:-1px;right:4px;margin:0;padding:2px 6px;font-size:10px}
+ .navsheet .nv{padding:11px 12px;font-size:14.5px}
+ .navsheet .zi{width:28px;height:28px;font-size:13px}
+ .navsheet .ng{padding:12px 10px 5px}
+}
+@media(max-width:480px){
+ .kpis{grid-template-columns:repeat(2,1fr)}
+ .modes{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -2778,6 +2833,38 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
  <div class="mfoot" id="wk-foot"></div>
 </div></div>
 
+<!-- 移动端底部导航 -->
+<nav class="bnav">
+ <button class="bn on" data-v="dash"><span class="zi">览</span>工作台</button>
+ <button class="bn" data-v="review"><span class="zi">审</span>验收台<span class="cnt zero" id="bb-cnt">0</span></button>
+ <button class="bn" data-v="novel"><span class="zi">书</span>小说</button>
+ <button class="bn" data-v="media"><span class="zi">播</span>搬运</button>
+ <button class="bn" onclick="openModal('m-nav')"><span class="zi">⋯</span>更多</button>
+</nav>
+
+<!-- 全部版面抽屉（移动端「更多」） -->
+<div class="modal" id="m-nav"><div class="mbox navsheet" style="width:420px">
+ <div class="mhead"><span class="t">全部版面</span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-nav')">✕ 关闭</button></div>
+ <div class="mbody" style="max-height:60vh">
+  <div class="ng" style="padding-top:2px">今 日</div>
+  <button class="nv" data-v="dash"><span class="zi">览</span>工作台</button>
+  <button class="nv" data-v="review"><span class="zi">审</span>验收台</button>
+  <div class="ng">内容线</div>
+  <button class="nv" data-v="novel"><span class="zi">书</span>小说工厂</button>
+  <button class="nv" data-v="media"><span class="zi">播</span>搬运引擎</button>
+  <button class="nv" data-v="goods"><span class="zi">货</span>自动售货机</button>
+  <button class="nv" data-v="bookline"><span class="zi">单</span>书单工厂</button>
+  <div class="ng">变 现</div>
+  <button class="nv" data-v="monetize"><span class="zi">帐</span>变现中心</button>
+  <button class="nv" data-v="refline"><span class="zi">荐</span>拉新流水线</button>
+  <button class="nv" data-v="ledger"><span class="zi">流</span>台账</button>
+  <div class="ng">底 座</div>
+  <button class="nv" data-v="skillib"><span class="zi">术</span>SKILL 库</button>
+  <button class="nv" data-v="tasks"><span class="zi">程</span>任务调度</button>
+  <button class="nv" data-v="accts"><span class="zi">钥</span>账号 · 登录态</button>
+ </div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 <script>
 /* ============ 基础工具 ============ */
@@ -2811,6 +2898,8 @@ const mTag=s=>s==='published'||s==='listed'||s==='selling'||s==='fulfilled'?'g':
 const mState=s=>MEDIA_TXT[s]||s, gState=s=>GOODS_TXT[s]||s;
 const TITLES={dash:'工作台',review:'验收台',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',bookline:'书单工厂',refline:'拉新流水线',monetize:'变现中心',skillib:'SKILL 库',tasks:'任务调度',accts:'账号 · 登录态',ledger:'台账'};
 function nav(v){$$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+ $$('.bn[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+ closeModal('m-nav');
  $$('.view').forEach(x=>x.classList.remove('on'));$('#v-'+v).classList.add('on');
  $('#pt').textContent=TITLES[v]||v;window.scrollTo({top:0,behavior:'smooth'});
  if(v==='dash')loadDash();if(v==='review')renderReview();if(v==='skillib')loadSlib();if(v==='ledger')loadLedger();
@@ -2818,6 +2907,7 @@ function nav(v){$$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
  if(v==='bookline')loadBookline();if(v==='refline')loadRefline();
  if(v==='monetize')loadMonetize()}
 $$('.nv').forEach(b=>b.onclick=()=>nav(b.dataset.v));
+$$('.bn[data-v]').forEach(b=>b.onclick=()=>nav(b.dataset.v));
 $$('.tabs').forEach(tb=>tb.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
  const box=tb.parentElement;box.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
  box.querySelectorAll('.tp').forEach(p=>p.classList.toggle('on',p.dataset.t===t.dataset.t));t.classList.add('on')}));
@@ -2840,7 +2930,7 @@ async function refreshInbox(force){
  (g.works||[]).slice(0,30).forEach(w=>items.push({line:'goods',title:w.title||w.topic||w.id,sub:'货已打包定价，待确认上架',go:async()=>{nav('goods');await enterG(w.repo_id);const s=$('#gw-state');if(s)s.value='reviewed';loadGWorks()}}));
  _INBOX={t:now,items};updateBadges(items.length);
  return items}
-function updateBadges(n){['nv-cnt','ib-cnt'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=n>99?'99+':n;el.classList.toggle('zero',!n)}})}
+function updateBadges(n){['nv-cnt','ib-cnt','bb-cnt'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=n>99?'99+':n;el.classList.toggle('zero',!n)}})}
 async function renderReview(){
  const box=$('#rv-list');skel(box,3);
  const items=await refreshInbox(true);
