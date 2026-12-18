@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>planB · 内容变现一体机（统合平台原型 v0.2）</title>
+<style>
+/* ============ 设计令牌（浅色，与货物流水线原型同源） ============ */
+:root{
+  color-scheme: light;
+  --surface:#ffffff; --page:#f9f9f9;
+  --ink:#191919; --ink-2:#666666; --ink-3:#9c9c9c;
+  --grid:#e7e7e7; --baseline:#c2c2c2; --border:rgba(11,11,11,.10);
+  --blue-100:#cce3fd; --blue-250:#84b9f3; --blue-450:#257de0; --blue-500:#2370cd; --blue-550:#1b64be; --blue-700:#0e3d7e;
+  --orange:#f47230; --aqua:#00b894; --yellow:#f2a600; --violet:#6a4ce2; --magenta:#ee7fac;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d;
+  --good-text:#006c10;
+  --blue-wash:rgba(37,125,224,.10);
+  --shadow:0 1px 2px rgba(11,11,11,.04),0 4px 14px rgba(11,11,11,.05);
+  --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI",sans-serif;background:var(--page);color:var(--ink);font-size:14px;line-height:1.55}
+button{font-family:inherit;cursor:pointer}
+::selection{background:var(--blue-100)}
+
+/* ============ 骨架 ============ */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:222px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:40}
+.logo{padding:18px 18px 12px;border-bottom:1px solid var(--border)}
+.logo .name{font-size:16px;font-weight:700}
+.logo .sub{font-size:11px;color:var(--ink-3);margin-top:2px}
+.nav{padding:8px 10px;flex:1;overflow-y:auto}
+.nav-group{font-size:10.5px;font-weight:700;color:var(--ink-3);letter-spacing:1px;padding:12px 12px 5px}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:none;border-radius:8px;font-size:13.5px;color:var(--ink-2);text-align:left;position:relative;margin-bottom:2px}
+.nav-item:hover{background:var(--page)}
+.nav-item.active{background:var(--blue-wash);color:var(--blue-450);font-weight:600}
+.nav-item.active::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--blue-450)}
+.nav-item .ico{font-size:15px;width:20px;text-align:center}
+.nav-item .cnt{margin-left:auto;font-size:11px;background:var(--critical);color:#fff;border-radius:8px;padding:0 6px;line-height:17px}
+.nav-item .lamp{margin-left:auto}
+.side-foot{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--ink-3);line-height:1.6}
+.main{margin-left:222px;min-height:100vh;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;gap:14px}
+.topbar h1{font-size:16px;font-weight:700}
+.badge-demo{font-size:11px;color:var(--blue-450);background:var(--blue-wash);border:1px solid var(--blue-250);padding:2px 10px;border-radius:99px;font-weight:600}
+.topbar .spacer{flex:1}
+.acct-mini{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--ink-2);padding:4px 12px;border:1px solid var(--border);border-radius:99px;background:var(--surface)}
+.acct-mini b{font-weight:600;color:var(--ink)}
+.icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:15px;position:relative;color:var(--ink-2)}
+.icon-btn:hover{background:var(--page)}
+.icon-btn .dot{position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--critical);border:2px solid var(--surface)}
+.content{padding:24px 28px 60px;max-width:1280px;width:100%}
+.view{display:none}
+.view.active{display:block}
+@media (prefers-reduced-motion: no-preference){
+  .view.active{animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+
+/* ============ 组件 ============ */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card .card-hd{padding:14px 18px 4px;display:flex;align-items:baseline;gap:10px}
+.card .card-hd .t{font-size:14px;font-weight:700}
+.card .card-hd .s{font-size:12px;color:var(--ink-3)}
+.card .card-bd{padding:12px 18px 18px}
+.btn{border:1px solid transparent;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--blue-450);color:#fff}.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--surface);border-color:var(--border);color:var(--ink-2)}.btn.ghost:hover{background:var(--page)}
+.btn.sm{padding:4px 10px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--border);color:var(--ink-2);background:var(--surface);white-space:nowrap}
+.chip.good{color:var(--good-text);border-color:rgba(10,172,35,.35);background:rgba(10,172,35,.07)}
+.chip.warn{color:#8a6100;border-color:rgba(251,179,21,.5);background:rgba(251,179,21,.10)}
+.chip.crit{color:var(--critical);border-color:rgba(220,60,61,.4);background:rgba(220,60,61,.07)}
+.chip.blue{color:var(--blue-450);border-color:var(--blue-250);background:var(--blue-wash)}
+.mono{font-variant-numeric:tabular-nums}
+.grid-kpi{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+@media(max-width:1100px){.grid-kpi{grid-template-columns:repeat(3,1fr)}}
+.tile{padding:14px 16px}
+.tile .lb{font-size:12px;color:var(--ink-2)}
+.tile .row{display:flex;align-items:flex-end;gap:10px;margin-top:4px;flex-wrap:wrap}
+.tile .val{font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.3px}
+.tile .val small{font-size:13px;font-weight:600;color:var(--ink-3)}
+.tile .delta{font-size:12px;font-weight:600;margin-bottom:4px}
+.tile .delta.up{color:var(--good-text)}.tile .delta.flat{color:var(--ink-3)}
+.tile .spark{margin-top:8px}
+.grid-2{display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:18px}
+.grid-2eq{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:1000px){.grid-2,.grid-2eq{grid-template-columns:1fr}}
+.sec-title{font-size:15px;font-weight:700;margin:22px 0 12px;display:flex;align-items:center;gap:10px}
+.sec-title .s{font-size:12px;color:var(--ink-3);font-weight:400}
+.hr{border:0;border-top:1px solid var(--grid);margin:14px 0}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+table.tbl th{text-align:left;font-size:11.5px;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+table.tbl td{padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:middle}
+table.tbl tr:last-child td{border-bottom:0}
+table.tbl td.num,table.tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+table.tbl tbody tr:hover{background:var(--page)}
+.lamp{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.lamp.g{background:var(--good);box-shadow:0 0 0 3px rgba(10,172,35,.15)}
+.lamp.y{background:var(--warning);box-shadow:0 0 0 3px rgba(251,179,21,.18)}
+.lamp.r{background:var(--critical);box-shadow:0 0 0 3px rgba(220,60,61,.15)}
+.chart-wrap{position:relative}
+.chart-wrap svg{display:block;width:100%;height:auto}
+.tooltip{position:fixed;z-index:90;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;font-size:12px;padding:7px 10px;min-width:110px;box-shadow:0 4px 14px rgba(0,0,0,.22);opacity:0;transition:opacity .1s;line-height:1.5}
+.tooltip .tt-d{color:#c9c9c9;font-size:11px}
+.tooltip .tt-v{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.tooltip .row-k{display:flex;align-items:center;gap:6px}
+.tooltip .key{width:10px;height:3px;border-radius:2px;flex:none}
+.meter-row{display:grid;grid-template-columns:110px 1fr 130px;gap:12px;align-items:center;padding:7px 0}
+.meter-row .nm{font-size:12.5px;color:var(--ink-2)}
+.meter-row .track{height:10px;border-radius:5px;background:var(--blue-100);overflow:hidden}
+.meter-row .track i{display:block;height:100%;border-radius:5px}
+.meter-row .vv{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.meter-row .vv small{color:var(--ink-3)}
+.segbar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin:10px 0 4px}
+.segbar i{display:block;height:100%}
+.leg-rows .lr{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:5px 0}
+.leg-rows .lr .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.leg-rows .lr .v{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.leg-rows .lr .pct{color:var(--ink-3);width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.toasts{position:fixed;right:20px;bottom:20px;z-index:100;display:flex;flex-direction:column;gap:10px}
+.toast{background:var(--ink);color:#fff;border-radius:10px;padding:11px 16px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;align-items:center;gap:9px;animation:tin .2s ease;max-width:400px}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.bell-panel{position:absolute;top:44px;right:0;width:360px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 34px rgba(11,11,11,.16);z-index:80;display:none;overflow:hidden}
+.bell-panel.open{display:block}
+.bell-panel .bh{padding:12px 16px;border-bottom:1px solid var(--grid);font-weight:700;font-size:13px}
+.bell-item{padding:12px 16px;border-bottom:1px solid var(--grid);font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
+.bell-item:last-child{border-bottom:0}
+.bell-item .bt{font-weight:600;margin-bottom:2px}
+.bell-item .bs{color:var(--ink-3);font-size:11.5px}
+.modal-mask{position:fixed;inset:0;background:rgba(11,11,11,.4);z-index:110;display:none;align-items:center;justify-content:center}
+.modal-mask.open{display:flex}
+.modal{width:400px;max-width:92vw;background:var(--surface);border-radius:14px;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal .mt{font-size:16px;font-weight:700;margin-bottom:6px}
+.modal .ms{font-size:12.5px;color:var(--ink-2);margin-bottom:16px}
+.qr-box{width:210px;height:210px;margin:0 auto 14px;border:1px solid var(--grid);border-radius:10px;padding:12px;background:#fff}
+.modal .mf{display:flex;gap:10px;justify-content:flex-end}
+
+/* ============ 驾驶舱：三线健康卡 ============ */
+.lines-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+@media(max-width:1000px){.lines-grid{grid-template-columns:1fr}}
+.line-card{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.line-card .lh{display:flex;align-items:center;gap:10px}
+.line-card .lh .t{font-size:14.5px;font-weight:700}
+.line-card .lh .go{margin-left:auto}
+.line-card .nums{display:flex;gap:22px}
+.line-card .nums .n b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.line-card .nums .n span{font-size:11px;color:var(--ink-3)}
+.line-card .foot{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink-3);flex-wrap:wrap}
+.hbar{height:6px;border-radius:3px;background:var(--page);overflow:hidden;flex:1;min-width:60px}
+.hbar i{display:block;height:100%;border-radius:3px}
+
+/* ============ 小说工厂 ============ */
+.book-grid{display:grid;grid-template-columns:280px 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:1000px){.book-grid{grid-template-columns:1fr}}
+.book-cover{height:150px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:52px;color:#fff;letter-spacing:4px;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.25)}
+.pipe{display:flex;flex-direction:column;gap:8px}
+.pipe-row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;font-size:12.5px}
+.pipe-row .pn{color:var(--ink-2);font-weight:600}
+.chap-track{display:flex;gap:6px;flex-wrap:wrap}
+.chap{width:44px;height:44px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;border:1.5px solid var(--grid);background:var(--surface);position:relative;cursor:default}
+.chap b{font-size:12px}
+.chap small{font-size:9px;color:var(--ink-3)}
+.chap.done{background:var(--blue-wash);border-color:var(--blue-250)}
+.chap.done small{color:var(--blue-450)}
+.chap.review{background:rgba(251,179,21,.10);border-color:rgba(251,179,21,.55)}
+.chap.run{border-color:var(--blue-450);border-style:dashed;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 var(--blue-wash)}50%{box-shadow:0 0 0 5px var(--blue-wash)}}
+.chap.queued{opacity:.55}
+.chan-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--grid);font-size:13px}
+.chan-row:last-child{border-bottom:0}
+.chan-row .ci{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;background:var(--page);flex:none}
+.chan-row .cb{flex:1}
+.chan-row .cb b{display:block;font-size:13px}
+.chan-row .cb span{font-size:11.5px;color:var(--ink-3)}
+
+/* ============ 搬运引擎 ============ */
+.repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:18px}
+.repo-card{padding:13px 15px;display:flex;flex-direction:column;gap:8px}
+.repo-card .rh{display:flex;align-items:center;gap:8px}
+.repo-card .rh b{font-size:13.5px}
+.repo-card .meta{font-size:11.5px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap}
+.mat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.mat{border-radius:9px;overflow:hidden;border:1px solid var(--border);background:var(--surface)}
+.mat .th{height:64px;display:flex;align-items:center;justify-content:center;font-size:24px;position:relative}
+.mat .bd{padding:7px 9px;font-size:11px;color:var(--ink-2);line-height:1.4}
+.mat .bd b{display:block;font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mat.fail .th{background:var(--page)!important;color:var(--ink-3)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.cal .day{border:1px solid var(--grid);border-radius:10px;padding:9px 10px;min-height:86px;background:var(--surface)}
+.cal .day .dn{font-size:11px;color:var(--ink-3);font-weight:700;margin-bottom:6px}
+.cal .ev{font-size:11px;border-radius:6px;padding:3px 7px;margin-bottom:4px;background:var(--blue-wash);color:var(--blue-450);font-weight:600}
+.cal .ev.pub{background:rgba(10,172,35,.08);color:var(--good-text)}
+.cal .ev.plan{background:var(--page);color:var(--ink-2);border:1px dashed var(--baseline)}
+.cal .day.today{border-color:var(--blue-450);box-shadow:0 0 0 3px var(--blue-wash)}
+
+/* ============ 资产库 ============ */
+.asset-card{padding:15px 18px;margin-bottom:12px;display:grid;grid-template-columns:200px 1fr;gap:18px}
+@media(max-width:900px){.asset-card{grid-template-columns:1fr}}
+.asset-card .amain .at{font-size:14.5px;font-weight:700}
+.asset-card .amain .ad{font-size:12px;color:var(--ink-3);margin:4px 0 10px}
+.asset-card .amain .tags{display:flex;gap:6px;flex-wrap:wrap}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flow .node{font-size:12px;padding:6px 11px;border-radius:8px;border:1.5px solid var(--grid);background:var(--surface);display:flex;align-items:center;gap:6px}
+.flow .node b{font-weight:700}
+.flow .node.n1{border-color:var(--blue-250);color:var(--blue-450)}
+.flow .node.n2{border-color:rgba(244,114,48,.5);color:#c25517}
+.flow .node.n3{border-color:rgba(106,76,226,.45);color:var(--violet)}
+.flow .arw{color:var(--baseline);font-size:13px}
+
+/* ============ 账号中心 ============ */
+.acct-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:960px){.acct-grid{grid-template-columns:1fr}}
+.acct-card{padding:16px 18px}
+.acct-card .ah{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.acct-card .ah .av{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;flex:none}
+.acct-card .ah b{font-size:14px;display:block}
+.acct-card .ah span{font-size:11.5px;color:var(--ink-3)}
+.acct-card .kv{display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:12.5px}
+.acct-card .kv .k{color:var(--ink-3)}
+
+/* ============ 任务调度 ============ */
+.sched-filter{display:flex;gap:8px;margin-bottom:12px}
+.task-row td .tk{font-weight:600}
+.task-row td .ts{font-size:11.5px;color:var(--ink-3)}
+.timeline{margin-top:6px;border-left:2px solid var(--grid);padding-left:16px}
+.tl-item{position:relative;padding:6px 0;font-size:12.5px;color:var(--ink-2)}
+.tl-item::before{content:"";position:absolute;left:-21px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--baseline);border:2px solid var(--surface)}
+.tl-item.ok::before{background:var(--good)}
+.tl-item.warn::before{background:var(--warning)}
+.tl-item b{color:var(--ink)}
+.tl-item .when{color:var(--ink-3);font-size:11px;margin-left:8px}
+
+/* ============ 货物（浓缩复用） ============ */
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.pcard{overflow:hidden;display:flex;flex-direction:column}
+.pcard .cover{height:112px;position:relative;display:flex;align-items:center;justify-content:center}
+.pcard .cover .emo{font-size:38px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
+.pcard .cover .price{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.94);border-radius:7px;font-weight:800;font-size:13px;padding:2px 9px}
+.pcard .cover .st{position:absolute;left:8px;top:8px}
+.pcard .bd{padding:10px 12px 12px;flex:1;display:flex;flex-direction:column;gap:7px}
+.pcard .ti{font-size:13px;font-weight:600;line-height:1.35;min-height:36px}
+.pcard .meta{font-size:11.5px;color:var(--ink-3)}
+.pcard .ops{display:flex;gap:6px;margin-top:auto}
+.pcard.sold .cover{filter:grayscale(.75);opacity:.75}
+.stepper{display:flex;align-items:center;margin:6px 0 22px;padding:16px 8px}
+.step{display:flex;align-items:center;gap:9px;flex:none}
+.step .n{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--page);color:var(--ink-3);border:1.5px solid var(--baseline)}
+.step .lb{font-size:13px;color:var(--ink-3);font-weight:600}
+.step.done .n{background:var(--blue-wash);border-color:var(--blue-450);color:var(--blue-450)}
+.step.done .lb{color:var(--ink-2)}
+.step.cur .n{background:var(--blue-450);border-color:var(--blue-450);color:#fff}
+.step.cur .lb{color:var(--ink)}
+.step-line{flex:1;height:2px;background:var(--grid);margin:0 12px;border-radius:1px}
+.step-line.done{background:var(--blue-450)}
+.wiz-step{display:none}
+.wiz-foot{display:flex;align-items:center;gap:12px;margin-top:20px}
+.wiz-foot .info{font-size:12.5px;color:var(--ink-2);margin-left:auto}
+.cat-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cat-chip{border:1px solid var(--border);background:var(--surface);border-radius:99px;padding:4px 13px;font-size:12.5px;color:var(--ink-2)}
+.cat-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.theme{border:1.5px solid var(--border);border-radius:10px;padding:12px 13px;cursor:pointer;position:relative;background:var(--surface)}
+.theme:hover{border-color:var(--blue-250)}
+.theme.sel{border-color:var(--blue-450);box-shadow:0 0 0 3px var(--blue-wash)}
+.theme .ck{position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--baseline);background:var(--surface);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:900}
+.theme.sel .ck{background:var(--blue-450);border-color:var(--blue-450)}
+.theme .name{font-size:13.5px;font-weight:700;padding-right:22px}
+.theme .tags{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.theme .heat{font-size:11px;color:var(--ink-3)}
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:960px){.opt-grid{grid-template-columns:1fr}}
+.opt-card{border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.opt-card .ot{font-size:13px;font-weight:700;margin-bottom:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--border);background:var(--surface);border-radius:7px;padding:5px 13px;font-size:12.5px;color:var(--ink-2)}
+.seg button.on{background:var(--blue-wash);border-color:var(--blue-450);color:var(--blue-450);font-weight:700}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tier{border:1.5px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;text-align:left;background:var(--surface)}
+.tier:hover{border-color:var(--blue-250)}
+.tier.sel{border-color:var(--blue-450);box-shadow:0 0 0 3px var(--blue-wash)}
+.tier .p{font-size:20px;font-weight:800}
+.tier .n{font-size:12px;color:var(--ink-2);font-weight:600;margin-bottom:2px}
+.tier .d{font-size:11px;color:var(--ink-3);margin-top:5px;line-height:1.45}
+.sim-row{display:grid;grid-template-columns:130px 1fr 92px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--grid)}
+.sim-row .sl input[type=range]{width:100%;accent-color:var(--blue-450)}
+.sim-row .out{font-variant-numeric:tabular-nums;text-align:right;font-weight:700;font-size:14px}
+.sim-total{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:12px;border-top:1.5px solid var(--grid)}
+.sim-total .v{font-size:24px;font-weight:800;color:var(--blue-450);font-variant-numeric:tabular-nums}
+.queue{display:flex;flex-direction:column;gap:10px}
+.qitem{border:1px solid var(--grid);border-radius:10px;padding:11px 14px;display:grid;grid-template-columns:170px 1fr 210px;gap:14px;align-items:center}
+.qitem .qn{font-size:13px;font-weight:600}
+.qitem .stages{display:flex;align-items:center;font-size:11.5px;color:var(--ink-3)}
+.qitem .stages .st{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.qitem .stages .st.ok{color:var(--good-text);font-weight:600}
+.qitem .stages .st.run{color:var(--blue-450);font-weight:600}
+.qitem .stages .arw{margin:0 8px;color:var(--baseline)}
+.qitem .bar{height:6px;background:var(--page);border-radius:3px;overflow:hidden}
+.qitem .bar i{display:block;height:100%;width:0;background:var(--blue-450);border-radius:3px;transition:width .5s ease}
+.report{margin-top:16px;border:1px solid rgba(10,172,35,.35);background:rgba(10,172,35,.06);border-radius:10px;padding:13px 16px;font-size:13px;display:none}
+.report.show{display:flex;align-items:center;gap:10px}
+.rev-bar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.rev-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px}
+.rev-card{border:1.5px solid var(--border);border-radius:10px;overflow:hidden;position:relative;cursor:pointer}
+.rev-card.sel{border-color:var(--blue-450);box-shadow:0 0 0 3px var(--blue-wash)}
+.rev-card .cover{height:100px;display:flex;align-items:center;justify-content:center}
+.rev-card .cover .emo{font-size:32px}
+.rev-card .bd{padding:9px 11px 11px}
+.rev-card .ti{font-size:12.5px;font-weight:700;min-height:34px}
+.rev-card .ft{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
+.rev-card .pr{font-weight:800}
+.rev-card .ck{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--baseline);background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:12px}
+.rev-card.sel .ck{background:var(--blue-450);border-color:var(--blue-450)}
+.lq-row{display:grid;grid-template-columns:220px 1fr 150px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--grid);font-size:13px}
+.lq-row:last-child{border-bottom:0}
+.lq-row .pb{height:6px;background:var(--page);border-radius:3px;overflow:hidden}
+.lq-row .pb i{display:block;height:100%;background:var(--blue-450);width:0;transition:width .4s}
+.lq-row .stx{font-size:12px;color:var(--ink-3);text-align:right}
+.drawer-mask{position:fixed;inset:0;background:rgba(11,11,11,.32);z-index:60;opacity:0;pointer-events:none;transition:opacity .15s}
+.drawer{position:fixed;top:0;right:-460px;bottom:0;width:460px;max-width:94vw;background:var(--surface);z-index:61;box-shadow:-8px 0 30px rgba(11,11,11,.12);transition:right .18s ease;display:flex;flex-direction:column}
+.drawer.open{right:0}
+.drawer-mask.open{opacity:1;pointer-events:auto}
+.drawer .dh{padding:16px 20px;border-bottom:1px solid var(--grid);display:flex;align-items:center;gap:10px}
+.drawer .dh .t{font-size:15px;font-weight:700}
+.drawer .db{padding:18px 20px;overflow-y:auto;flex:1}
+.kv2{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:12.5px}
+.kv2 .k{color:var(--ink-3)}
+</style>
+</head>
+<body>
+
+<!-- ================= 侧栏 ================= -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="name">⚡ planB 一体机</div>
+    <div class="sub">内容变现平台 · 统合原型 v0.2</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-group">总览</div>
+    <button class="nav-item active" data-view="dash"><span class="ico">🛩️</span>驾驶舱</button>
+    <div class="nav-group">生产线</div>
+    <button class="nav-item" data-view="novel"><span class="ico">📚</span>小说工厂<span class="lamp y" title="2 章待审"></span></button>
+    <button class="nav-item" data-view="media"><span class="ico">🎬</span>搬运引擎<span class="cnt">2</span></button>
+    <button class="nav-item" data-view="goods"><span class="ico">📦</span>自动售货机</button>
+    <div class="nav-group">共享底座</div>
+    <button class="nav-item" data-view="assets"><span class="ico">🧬</span>资产库</button>
+    <button class="nav-item" data-view="accounts"><span class="ico">🔑</span>账号中心<span class="lamp y"></span></button>
+    <button class="nav-item" data-view="tasks"><span class="ico">⏱️</span>任务调度<span class="cnt">1</span></button>
+    <button class="nav-item" data-view="ledger"><span class="ico">💰</span>统一台账</button>
+  </nav>
+  <div class="side-foot">
+    底座：novel.py · media.py · goods.py<br>
+    fish.py（MTop）· xhs_publish.py（CDP）<br>
+    本页为统合原型 · 数据为演示值
+  </div>
+</aside>
+
+<!-- ================= 主体 ================= -->
+<div class="main">
+  <div class="topbar">
+    <h1 id="pageTitle">驾驶舱</h1>
+    <span class="badge-demo">原型 · 演示数据</span>
+    <div class="spacer"></div>
+    <div class="acct-mini">
+      <span>小红书 <b>乐云一</b> <span class="lamp g"></span></span>
+      <span style="color:var(--grid)">|</span>
+      <span>闲鱼 <b>五河大理</b> <span class="lamp y"></span></span>
+    </div>
+    <div style="position:relative">
+      <button class="icon-btn" id="bellBtn" title="通知">🔔<span class="dot"></span></button>
+      <div class="bell-panel" id="bellPanel">
+        <div class="bh">通知中心（4）</div>
+        <div class="bell-item"><span>🚨</span><div><div class="bt">搬运引擎 · 素材采集连续 2 天空转</div><div class="bs">仓库「猫咪狗狗」17:03 定时任务退化为 mock 干跑（未检测到 yt-dlp/代理），已自动暂停入库</div><button class="btn sm primary" style="margin-top:6px" onclick="toast('🔧 已打开修复向导：检查 yt-dlp 路径与代理 127.0.0.1:7897')">立即修复</button></div></div>
+        <div class="bell-item"><span>⚠️</span><div><div class="bt">闲鱼 Cookie 将于 3 天后过期</div><div class="bs">上次续期 12-09 · 建议扫码续期</div><button class="btn sm primary" style="margin-top:6px" onclick="openQR()">扫码续期</button></div></div>
+        <div class="bell-item"><span>📚</span><div><div class="bt">《长安快递铺》ch8-9 已过审校，待人工定稿</div><div class="bs">质量分 84 / 81，超过阈值 80 的 1 章可免审直发</div><button class="btn sm ghost" style="margin-top:6px" onclick="toast('✅ ch8 已定稿入库，ch9 进入导出队列')">去审核</button></div></div>
+        <div class="bell-item"><span>🔔</span><div><div class="bt">G0010「简历模板合集」已售罄</div><div class="bs">单库存限制 · 可一键重上</div><button class="btn sm ghost" style="margin-top:6px" onclick="toast('✅ 已重新上架 G0010')">一键重上</button></div></div>
+      </div>
+    </div>
+    <div class="user-chip" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)"><span style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6a4ce2,#257de0);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">乐</span>乐云一</div>
+  </div>
+
+  <div class="content">
+
+  <!-- ============ 驾驶舱 ============ -->
+  <section class="view active" id="view-dash">
+    <div class="grid-kpi">
+      <div class="card tile"><div class="lb">今日全平台收入</div>
+        <div class="row"><div class="val">¥32.4</div><div class="delta up">货物 19.8 + 小说 12.6</div></div>
+        <div class="spark" data-spark="0,0,9.9,0,1,9.9,0,19.9,13.1,0,13,4.3,20.9,32.4"></div></div>
+      <div class="card tile"><div class="lb">本月净利润（三线合并）</div>
+        <div class="row"><div class="val">¥75.5</div><div class="delta flat">收入 114.8 − 采购 15.9 − AI 23.4</div></div>
+        <div class="spark" data-spark="0,9.9,10.9,20.8,40.7,50.6,60.5,73,76,95,99,114"></div></div>
+      <div class="card tile"><div class="lb">在产内容资产</div>
+        <div class="row"><div class="val">49</div><div class="delta flat">1 书 · 35 素材 · 8 商品 · 5 笔记</div></div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px">资产库跨线复用中：3 组一鱼多吃</div></div>
+      <div class="card tile"><div class="lb">AI 消耗（三线共享 glm-5.3）</div>
+        <div class="row"><div class="val">¥23.4</div><div class="delta flat">/ 月预算 ¥50</div></div>
+        <div class="segbar" style="margin-top:12px"><i style="width:46.8%;background:var(--blue-450)"></i><i style="width:53.2%;background:var(--blue-100)"></i></div></div>
+      <div class="card tile"><div class="lb">待人工处理</div>
+        <div class="row"><div class="val">5</div><div class="delta flat" style="color:#8a6100">2 审章 · 2 审稿 · 1 上架</div></div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px">全部处理约需 6 分钟</div></div>
+    </div>
+
+    <!-- 三线健康卡 -->
+    <div class="lines-grid">
+      <div class="card line-card">
+        <div class="lh"><span>📚</span><span class="t">小说工厂</span><span class="chip good">✓ 运行中</span><button class="btn sm ghost go" onclick="nav('novel')">进入 →</button></div>
+        <div class="nums">
+          <div class="n"><b>7<small style="font-size:12px;color:var(--ink-3)">/12 章</small></b><span>完稿进度</span></div>
+          <div class="n"><b>82</b><span>均章质量分</span></div>
+          <div class="n"><b>¥12.6</b><span>本月盐值收益</span></div>
+        </div>
+        <div class="foot"><span>健康度</span><div class="hbar"><i style="width:88%;background:var(--good)"></i></div><b class="mono">88</b></div>
+        <div class="foot">今夜 22:00 批产 ch10-12 · 知乎已发 3 章</div>
+      </div>
+      <div class="card line-card">
+        <div class="lh"><span>🎬</span><span class="t">搬运引擎</span><span class="chip warn">⚠️ 采集故障</span><button class="btn sm ghost go" onclick="nav('media')">进入 →</button></div>
+        <div class="nums">
+          <div class="n"><b>4</b><span>本周已发笔记</span></div>
+          <div class="n"><b>1,247</b><span>本周浏览</span></div>
+          <div class="n"><b>86</b><span>引流进店</span></div>
+        </div>
+        <div class="foot"><span>健康度</span><div class="hbar"><i style="width:52%;background:var(--warning)"></i></div><b class="mono">52</b></div>
+        <div class="foot">⚠️ r_pet 采集空转 2 天 · 发布链路正常</div>
+      </div>
+      <div class="card line-card">
+        <div class="lh"><span>📦</span><span class="t">自动售货机</span><span class="chip good">✓ 机器人在线</span><button class="btn sm ghost go" onclick="nav('goods')">进入 →</button></div>
+        <div class="nums">
+          <div class="n"><b>6</b><span>在售商品</span></div>
+          <div class="n"><b>¥86.3</b><span>本月净利</span></div>
+          <div class="n"><b>11</b><span>自动发货</span></div>
+        </div>
+        <div class="foot"><span>健康度</span><div class="hbar"><i style="width:94%;background:var(--good)"></i></div><b class="mono">94</b></div>
+        <div class="foot">Cookie 3 天后过期 · 心跳 38 秒前</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hd"><span class="t">每日收入（三线堆叠）</span><span class="s">近 14 天 · ¥</span></div>
+        <div class="card-bd chart-wrap" id="stackChart"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="t">商业飞轮</span><span class="s">三线咬合逻辑</span></div>
+        <div class="card-bd" id="flywheel"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 小说工厂 ============ -->
+  <section class="view" id="view-novel">
+    <div class="book-grid">
+      <div class="card" style="padding:16px">
+        <div class="book-cover" style="background:linear-gradient(150deg,#6a4ce2,#257de0)">长安<br>快递铺</div>
+        <div style="margin-top:12px;font-size:14px;font-weight:700">《长安快递铺》</div>
+        <div style="font-size:12px;color:var(--ink-3);margin-top:2px">历史穿越 · 轻喜剧 · 单卷</div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <span class="chip blue">7/12 章</span><span class="chip">2.16 万字</span><span class="chip good">质量分 82</span>
+        </div>
+        <div class="hr"></div>
+        <div style="font-size:12px;color:var(--ink-2);line-height:1.8">
+          批产参数（config）<br>
+          batch_size <b class="mono">3</b> · 每章 <b class="mono">3000</b> 字<br>
+          审校轮上限 <b class="mono">3</b> · 总章数 <b class="mono">12</b>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button class="btn primary sm" onclick="toast('🌙 已加入今夜 22:00 批产队列：ch10-12')">续产 3 章</button>
+          <button class="btn ghost sm" onclick="toast('📄 已导出番茄投稿包（12 章分卷 TXT + 简介）')">导出投稿包</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="t">章节流水线</span><span class="s">大纲 → 设定库 → 逐章生成 → 一致性自检 → 审校 → 定稿</span></div>
+        <div class="card-bd">
+          <div class="pipe">
+            <div class="pipe-row"><span class="pn">前置节点</span><div style="display:flex;gap:8px"><span class="chip good">✓ 大纲 12 节点</span><span class="chip good">✓ 设定库（人物 9 · 伏笔 14）</span><span class="chip good">✓ 每章事件清单</span></div></div>
+            <div class="pipe-row"><span class="pn">章节进度</span>
+              <div class="chap-track" id="chapTrack"></div>
+            </div>
+            <div class="pipe-row"><span class="pn">当前批次</span>
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.7">
+                <span class="chip warn">ch8 待人工定稿（质量 84）</span>
+                <span class="chip warn">ch9 待人工定稿（质量 81）</span>
+                <span class="chip blue">ch10 一致性自检中</span>
+                <span class="chip">ch11-12 排队</span>
+                <div style="margin-top:6px;color:var(--ink-3);font-size:11.5px">审校记录：ch8 第 1 轮打回（时间线矛盾：第 3 章酉时已闭坊）→ 精修后通过 · ch9 一次通过</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2eq">
+      <div class="card">
+        <div class="card-hd"><span class="t">发布渠道</span><span class="s">exporters 多平台格式</span></div>
+        <div class="card-bd">
+          <div class="chan-row"><div class="ci">知的</div><div class="cb"><b>知乎专栏</b><span>已发 3 章 · 盐值收益 ¥12.6 · 每章均读 340</span></div><span class="chip good">✓ 已连接</span></div>
+          <div class="chan-row"><div class="ci">🍅</div><div class="cb"><b>番茄小说</b><span>投稿包已导出 · 待签约审核（3-5 工作日）</span></div><span class="chip blue">待签约</span></div>
+          <div class="chan-row"><div class="ci">💬</div><div class="cb"><b>公众号</b><span>排版导出器规划中（M3）</span></div><span class="chip">未接入</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="t">一鱼多吃（联动资产库）</span><span class="s">小说资产衍生</span></div>
+        <div class="card-bd" style="font-size:12.5px;color:var(--ink-2);line-height:1.9">
+          🧬 主角团 MBTI 人格测试题 <span class="chip blue">衍生商品候选</span> — 用小说人物出测试题，读者扫码测「你是长安城里的谁」<br>
+          🧬 名场面截图卡 <span class="chip blue">小红书素材</span> — ch3「快递鸽撞上花轿」已进搬运引擎改写队列<br>
+          <button class="btn sm ghost" style="margin-top:8px" onclick="toast('🧬 已生成衍生测试题草稿 → 资产库待审')">生成衍生测试题</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 搬运引擎 ============ -->
+  <section class="view" id="view-media">
+    <div class="grid-kpi" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card tile"><div class="lb">本周发布</div><div class="row"><div class="val">4 篇</div><div class="delta flat">排期 3 篇</div></div></div>
+      <div class="card tile"><div class="lb">本周浏览</div><div class="row"><div class="val">1,247</div><div class="delta up">+312 ▲</div></div><div class="spark" data-spark="210,260,300,280,340,380,420,470,520,590,680,800"></div></div>
+      <div class="card tile"><div class="lb">素材库</div><div class="row"><div class="val">35</div><div class="delta flat">4 已发 · 7 待用 · 22 失败</div></div></div>
+      <div class="card tile"><div class="lb">采集健康</div><div class="row"><div class="val" style="color:var(--critical)">故障</div><div class="delta flat">yt-dlp/代理失效 2 天</div></div>
+        <div style="margin-top:9px"><button class="btn sm primary" onclick="toast('🔧 修复向导：① 检查代理 127.0.0.1:7897 ② yt-dlp -U ③ 重跑采集')">立即修复</button></div></div>
+    </div>
+
+    <div class="sec-title" style="margin-top:0">采集仓库 <span class="s">repo 驱动 · 关键词/时长/条数</span></div>
+    <div class="repo-grid">
+      <div class="card repo-card"><div class="rh"><span>🐱</span><b>猫咪狗狗</b><span class="chip warn">⚠️ 空转 2 天</span></div>
+        <div class="meta"><span>youtube · cute cats and dogs</span><span>每日 17:03 × 3</span></div>
+        <div class="meta"><span>入库 3（mock）· 待清理</span></div>
+        <div style="display:flex;gap:6px"><button class="btn sm ghost" onclick="toast('🧹 已清理 3 条 mock 假数据并暂停定时采集')">清假数据</button><button class="btn sm ghost" onclick="toast('🔧 修复向导已打开')">修采集</button></div></div>
+      <div class="card repo-card"><div class="rh"><span>🐈</span><b>猫猫视频</b><span class="chip good">✓ auto</span></div>
+        <div class="meta"><span>youtube · cats</span><span>手动触发 × 1</span></div>
+        <div class="meta"><span>目标：乐云一 · 自动发布</span></div>
+        <button class="btn sm ghost" onclick="toast('▶️ 已触发一次采集（修复代理后生效）')">立即采集</button></div>
+      <div class="card repo-card"><div class="rh"><span>😄</span><b>搞笑搬运测试</b><span class="chip">manual</span></div>
+        <div class="meta"><span>youtube · funny</span><span>手动触发 × 2</span></div>
+        <div class="meta"><span>上次全失败（元数据接口）</span></div>
+        <button class="btn sm ghost" onclick="toast('▶️ 已触发一次采集')">立即采集</button></div>
+      <div class="card repo-card"><div class="rh"><span>📦</span><b>货物引流</b><span class="chip blue">goods 联动</span></div>
+        <div class="meta"><span>来源：ads 生成图文</span><span>→ 小红书定时发布</span></div>
+        <div class="meta"><span>待发 1 篇（明早 08:00）</span></div>
+        <button class="btn sm ghost" onclick="toast('📣 打开引流文案生成器')">生成文案</button></div>
+    </div>
+
+    <div class="grid-2eq">
+      <div class="card">
+        <div class="card-hd"><span class="t">素材库</span><span class="s">35 条 · 失败项可重试</span></div>
+        <div class="card-bd"><div class="mat-grid" id="matGrid"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="t">发布日历</span><span class="s">小红书 · 乐云一 · 每日 ≤2 篇防风控</span></div>
+        <div class="card-bd"><div class="cal" id="calGrid"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 自动售货机（浓缩） ============ -->
+  <section class="view" id="view-goods">
+    <div class="grid-kpi" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card tile"><div class="lb">今日成交</div><div class="row"><div class="val">¥19.8</div><div class="delta up">2 单</div></div></div>
+      <div class="card tile"><div class="lb">在售商品</div><div class="row"><div class="val">6</div><div class="delta flat">含 1 售罄</div></div></div>
+      <div class="card tile"><div class="lb">本月净利</div><div class="row"><div class="val">¥86.3</div><div class="delta flat">不含 AI 分摊</div></div></div>
+      <div class="card tile"><div class="lb">发货机器人</div><div class="row"><span class="lamp g"></span><div class="val" style="font-size:19px">在线 · 41s 响应</div></div>
+        <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px">planb-goods-bot@服务器 · 120s 轮询 · 11 单 0 差错</div></div>
+    </div>
+
+    <div class="sec-title" style="margin-top:0">在售商品 <span class="s">点击查看详情 · fish.py item 接口</span>
+      <span style="flex:1"></span><button class="btn primary sm" onclick="nav('goods');openWizard()">🚀 一键开店：勾主题 → AI 出题 → 上架</button></div>
+    <div class="wall" id="goodsWall"></div>
+
+    <!-- 向导（折叠面板） -->
+    <div class="card" id="wizardPanel" style="display:none;margin-top:18px;padding:6px 18px 22px">
+      <div class="stepper" id="stepper">
+        <div class="step cur" data-step="1"><span class="n">1</span><span class="lb">选主题</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="2"><span class="n">2</span><span class="lb">生产配置</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="3"><span class="n">3</span><span class="lb">AI 批量生产</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-step="4"><span class="n">4</span><span class="lb">审核 · 上架</span></div>
+      </div>
+      <div class="wiz-step" data-step="1">
+        <div class="cat-filter" id="catFilter"></div>
+        <div class="themes" id="themeGrid"></div>
+        <div class="wiz-foot">
+          <button class="btn ghost" onclick="selAllThemes(true)">全选</button>
+          <button class="btn ghost" onclick="selAllThemes(false)">清空</button>
+          <span class="info" id="themeInfo">已选 0 个主题</span>
+          <button class="btn primary" id="toStep2" disabled onclick="goStep(2)">下一步 · 生产配置 →</button>
+        </div>
+      </div>
+      <div class="wiz-step" data-step="2">
+        <div class="opt-grid">
+          <div class="opt-card">
+            <div class="ot">题目规模</div>
+            <div class="seg" id="segQ"><button data-v="8" class="on">8 题 · 轻量</button><button data-v="12">12 题 · 标准</button><button data-v="16">16 题 · 深度</button></div>
+            <div class="hr"></div>
+            <div class="ot" style="margin-top:12px">文案风格</div>
+            <div class="seg" id="segS"><button data-v="barnum" class="on">巴纳姆</button><button data-v="venom">毒舌</button><button data-v="heal">治愈</button></div>
+            <div class="hr"></div>
+            <div style="font-size:12px;color:var(--ink-3);line-height:1.8;margin-top:10px">AI 消耗从共享预算扣除（本月余 ¥26.6）· 预计每套 ¥0.8 · 超预算自动停</div>
+          </div>
+          <div class="opt-card">
+            <div class="ot">定价策略</div>
+            <div class="tiers">
+              <button class="tier sel" data-tier="lead"><div class="n">引流款</div><div class="p">¥1</div><div class="d">低价拉新攒信誉</div></button>
+              <button class="tier" data-tier="profit"><div class="n">利润款</div><div class="p">¥9.9</div><div class="d">主力利润来源</div></button>
+              <button class="tier" data-tier="bundle"><div class="n">全集款</div><div class="p">¥19.9</div><div class="d">组合打包升单</div></button>
+            </div>
+            <div class="hr" style="margin:16px 0 8px"></div>
+            <div class="ot">利润模拟器</div>
+            <div class="sim-row"><span>引流款 ¥1</span><span class="sl"><input type="range" min="0" max="10" value="3" data-sim="1"></span><span class="out" data-out="1">¥90</span></div>
+            <div class="sim-row"><span>利润款 ¥9.9</span><span class="sl"><input type="range" min="0" max="10" value="2" data-sim="9.9"></span><span class="out" data-out="9.9">¥594</span></div>
+            <div class="sim-row"><span>全集款 ¥19.9</span><span class="sl"><input type="range" min="0" max="10" value="1" data-sim="19.9"></span><span class="out" data-out="19.9">¥597</span></div>
+            <div class="sim-total"><span style="font-size:12.5px;color:var(--ink-2)">预估月流水</span><span class="v" id="simTotal">¥1,281</span></div>
+          </div>
+        </div>
+        <div class="wiz-foot">
+          <button class="btn ghost" onclick="goStep(1)">← 上一步</button>
+          <span class="info">每套自动过 vet 合规分诊</span>
+          <button class="btn primary" onclick="goStep(3)">开始批量生产 →</button>
+        </div>
+      </div>
+      <div class="wiz-step" data-step="3">
+        <div class="queue" id="prodQueue"></div>
+        <div class="report" id="prodReport"><span style="font-size:18px">✅</span><div><b id="prodReportTxt"></b><div style="font-size:12px;color:var(--ink-2);margin-top:2px" id="prodReportSub"></div></div></div>
+        <div class="wiz-foot">
+          <button class="btn ghost" onclick="goStep(2)">← 上一步</button>
+          <span class="info" id="prodInfo">生产中…</span>
+          <button class="btn primary" id="toStep4" disabled onclick="goStep(4)">进入审核 →</button>
+        </div>
+      </div>
+      <div class="wiz-step" data-step="4">
+        <div class="rev-bar">
+          <b style="font-size:13.5px">Dry-run 预览 · 将要发布到闲鱼的商品</b>
+          <span class="chip blue">👁 不确认不发布</span>
+          <span style="flex:1"></span>
+          <button class="btn ghost sm" onclick="selAllRev(true)">全选</button>
+          <span class="chip" id="revCnt">已选 0 / 6</span>
+        </div>
+        <div class="rev-wall" id="revWall"></div>
+        <div class="wiz-foot">
+          <button class="btn ghost" onclick="goStep(3)">← 上一步</button>
+          <button class="btn primary" id="approveBtn" disabled onclick="startListing()">批准 0 套，加入上架队列</button>
+        </div>
+        <div class="card listq" id="listQueueCard" style="display:none;margin-top:16px">
+          <div class="card-hd"><span class="t">上架队列</span><span class="s">MTop 直调 · 写操作限速 60s（演示加速）</span></div>
+          <div class="card-bd" id="listQueue" style="padding-top:4px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-hd"><span class="t">近期订单</span><span class="s">merchant.sold.get · 120s 自动同步</span></div>
+      <div class="card-bd" style="padding-top:6px">
+        <table class="tbl"><thead><tr><th>时间</th><th>商品</th><th class="num">金额</th><th>发货</th><th>状态</th></tr></thead><tbody id="orderMini"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 资产库 ============ -->
+  <section class="view" id="view-assets">
+    <div class="sec-title" style="margin-top:0">跨线资产 · 一鱼多吃 <span class="s">同一资产在多条流水线间流转复用</span></div>
+    <div id="assetList"></div>
+    <div class="card" style="padding:14px 18px;font-size:12.5px;color:var(--ink-2);line-height:1.8">
+      💡 资产库是统合平台的核心：货物线的测试题可以是小说的衍生品，搬运线的视频可以挂货物的链接，小说的读者可以扫货物的码。<br>
+      当前 3 组联动 · 本月由联动路径产生的成交 <b class="mono">7 单 / ¥52.9</b>（占总成交 63%）
+    </div>
+  </section>
+
+  <!-- ============ 账号中心 ============ -->
+  <section class="view" id="view-accounts">
+    <div class="sec-title" style="margin-top:0">平台账号 · 统一登录态管理 <span class="s">各线共用，风控状态一处可见</span></div>
+    <div class="acct-grid">
+      <div class="card acct-card">
+        <div class="ah"><span class="av" style="background:linear-gradient(135deg,#ec4647,#ee7fac)">书</span><div><b>小红书 · 乐云一</b><span>搬运线发布 + 货物线引流</span></div><span class="chip good" style="margin-left:auto">✓ CDP 登录正常</span></div>
+        <div class="kv">
+          <span class="k">接入方式</span><span>xhs_publish.py · 本机 Chrome CDP（家宽 IP）</span>
+          <span class="k">风控状态</span><span style="color:var(--good-text)">良好 · 每日 ≤2 篇限速生效</span>
+          <span class="k">本月动作</span><span>发布 5 · 点赞 231 · 粉丝 +18</span>
+        </div>
+      </div>
+      <div class="card acct-card">
+        <div class="ah"><span class="av" style="background:linear-gradient(135deg,#f2a600,#f47230)">鱼</span><div><b>闲鱼 · 五河大理</b><span>货物线上架 + 自动发货</span></div><span class="chip warn" style="margin-left:auto">⚠️ 3 天后过期</span></div>
+        <div class="kv">
+          <span class="k">接入方式</span><span>fish.py · MTop 直调（Cookie + 令牌自动续期）</span>
+          <span class="k">Cookie</span><span>12-09 扫码 · 30 天有效 · <button class="btn sm primary" onclick="openQR()">扫码续期</button></span>
+          <span class="k">风控状态</span><span>良好 · 写操作 60s 限速 · 首发协议已签</span>
+        </div>
+      </div>
+      <div class="card acct-card" style="opacity:.62">
+        <div class="ah"><span class="av" style="background:var(--blue-450)">知</span><div><b>知乎</b><span>小说线发布（M2 接入）</span></div><span class="chip" style="margin-left:auto">未接入</span></div>
+        <div class="kv"><span class="k">规划</span><span>CDP 发布器 · 复用 xhs_publish 模式 · 支持专栏/回答双形态</span></div>
+      </div>
+      <div class="card acct-card" style="opacity:.62">
+        <div class="ah"><span class="av" style="background:#23b8e8">B</span><div><b>哔哩哔哩</b><span>搬运线扩展（M3）</span></div><span class="chip" style="margin-left:auto">未接入</span></div>
+        <div class="kv"><span class="k">规划</span><span>创作者中心 CDP · 专栏先行，视频后置</span></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px;padding:14px 18px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">风控事件时间线</div>
+      <div class="timeline">
+        <div class="tl-item warn"><b>闲鱼首发协议签署</b>（一次性人工）<span class="when">12-09 17:30</span></div>
+        <div class="tl-item ok"><b>小红书发布限速策略生效</b> 每日 ≤2 篇<span class="when">12-04</span></div>
+        <div class="tl-item ok"><b>闲鱼扫码登录成功</b> MTop 令牌自动续期开启<span class="when">12-09 23:01</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 任务调度 ============ -->
+  <section class="view" id="view-tasks">
+    <div class="sec-title" style="margin-top:0">全部定时任务 <span class="s">三线 + 底座 · 静默失败自动升级为告警</span></div>
+    <div class="card">
+      <div class="card-bd" style="padding-top:8px">
+        <table class="tbl">
+          <thead><tr><th>任务</th><th>所属</th><th>频率</th><th>最近运行</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+          <tbody>
+            <tr class="task-row"><td><div class="tk">📦 发货机器人</div><div class="ts">扫单 → IM 直发 → 确认 → 入账（幂等）</div></td><td><span class="chip">售货机</span></td><td>每 120s</td><td class="mono">38 秒前</td><td><span class="chip good">✓ 心跳正常</span></td><td style="text-align:right"><button class="btn sm ghost" onclick="toast('⏸ 发货机器人已暂停（服务器 systemd）')">暂停</button></td></tr>
+            <tr class="task-row" style="background:rgba(220,60,61,.04)"><td><div class="tk" style="color:var(--critical)">🎬 素材采集 · 猫咪狗狗</div><div class="ts">yt-dlp 抓取 ×3 → 入库 r_pet</div></td><td><span class="chip">搬运引擎</span></td><td>每日 17:03</td><td class="mono">昨天 17:03</td><td><span class="chip crit">🚨 空转 2 天</span></td><td style="text-align:right"><button class="btn sm primary" onclick="toast('🔧 修复向导已打开')">修复</button> <button class="btn sm ghost" onclick="toast('⏸ 已暂停该仓库定时采集，修复后自动恢复')">暂停</button></td></tr>
+            <tr class="task-row"><td><div class="tk">📚 小说夜间批产</div><div class="ts">batch_size 3 · 生成→自检→审校</div></td><td><span class="chip">小说工厂</span></td><td>每日 22:00</td><td class="mono">昨晚 22:00</td><td><span class="chip good">✓ 产出 3 章</span></td><td style="text-align:right"><button class="btn sm ghost" onclick="toast('▶️ 已触发一次即时批产')">立即运行</button></td></tr>
+            <tr class="task-row"><td><div class="tk">📣 引流笔记定时发布</div><div class="ts">goods ads 生成 → 小红书 CDP（≤2/日）</div></td><td><span class="chip blue">跨线</span></td><td>每日 08:00</td><td class="mono">今早 08:00</td><td><span class="chip good">✓ 已发 1 篇</span></td><td style="text-align:right"><button class="btn sm ghost" onclick="toast('▶️ 已触发：检查待发队列')">立即运行</button></td></tr>
+            <tr class="task-row"><td><div class="tk">🔑 登录态探活</div><div class="ts">闲鱼 Cookie / 小红书会话 / 网盘链接健康</div></td><td><span class="chip">底座</span></td><td>每日 09:00</td><td class="mono">今早 09:00</td><td><span class="chip warn">⚠️ 闲鱼将过期</span></td><td style="text-align:right"><button class="btn sm ghost" onclick="openQR()">续期</button></td></tr>
+            <tr class="task-row"><td><div class="tk">💰 台账日结</div><div class="ts">三线流水合并 → 月度损益快照</div></td><td><span class="chip">底座</span></td><td>每日 23:50</td><td class="mono">昨晚 23:50</td><td><span class="chip good">✓ 日结 ¥4.3</span></td><td style="text-align:right"><button class="btn sm ghost" onclick="toast('📄 已生成今日损益快照')">立即运行</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px;padding:14px 18px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">「猫咪狗狗」采集任务 · 近 3 天运行历史</div>
+      <div class="timeline">
+        <div class="tl-item warn"><b>空转（mock 干跑）</b> 入库 0 · 未检测到 yt-dlp/代理 · 已产生告警<span class="when">12-11 17:03</span></div>
+        <div class="tl-item warn"><b>污染告警</b> mock 数据 3 条入库 · 自动标记待清理<span class="when">12-10 17:03</span></div>
+        <div class="tl-item ok"><b>正常</b> 采集失败 ×3（元数据接口）标记 collect_failed<span class="when">12-10 17:03 之前</span></div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-3);margin-top:8px">失败升级规则：连续 2 次空转/失败 → 通知中心告警 + 暂停入库（本次事故的教训已产品化）</div>
+    </div>
+  </section>
+
+  <!-- ============ 统一台账 ============ -->
+  <section class="view" id="view-ledger">
+    <div class="grid-kpi" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card tile"><div class="lb">本月总收入</div><div class="row"><div class="val">¥114.8</div><div class="delta up">货物 + 小说</div></div></div>
+      <div class="card tile"><div class="lb">本月总成本</div><div class="row"><div class="val">¥39.3</div><div class="delta flat">采购 15.9 + AI 23.4</div></div></div>
+      <div class="card tile"><div class="lb">本月净利润</div><div class="row"><div class="val">¥75.5</div><div class="delta up">毛利率 65.8%</div></div></div>
+      <div class="card tile"><div class="lb">AI 预算</div><div class="row"><div class="val">¥23.4</div><div class="delta flat">/ ¥50 · 余 53%</div></div>
+        <div class="segbar" style="margin-top:12px"><i style="width:46.8%;background:var(--blue-450)"></i><i style="width:53.2%;background:var(--blue-100)"></i></div></div>
+    </div>
+    <div class="grid-2eq">
+      <div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-hd"><span class="t">收入构成（按线）</span><span class="s">¥114.8</span></div>
+          <div class="card-bd">
+            <div class="segbar">
+              <i style="width:89%;background:var(--blue-450)" title="自动售货机"></i>
+              <i style="width:11%;background:var(--orange)" title="小说工厂"></i>
+            </div>
+            <div class="leg-rows">
+              <div class="lr"><span class="sw" style="background:var(--blue-450)"></span>自动售货机<span class="v">¥102.2</span><span class="pct">89.0%</span></div>
+              <div class="lr"><span class="sw" style="background:var(--orange)"></span>小说工厂（盐值）<span class="v">¥12.6</span><span class="pct">11.0%</span></div>
+              <div class="lr"><span class="sw" style="background:var(--grid)"></span>搬运引擎<span class="v">间接¹</span><span class="pct">—</span></div>
+            </div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:6px">¹ 搬运线引流成交已计入货物线，避免双算</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="t">AI 成本分摊（glm-5.3）</span><span class="s">¥23.4 本月</span></div>
+          <div class="card-bd">
+            <div class="meter-row"><span class="nm">小说工厂</span><div class="track"><i style="width:52%;background:var(--blue-550)"></i></div><span class="vv">¥12.2 <small>52%</small></span></div>
+            <div class="meter-row"><span class="nm">自动售货机</span><div class="track"><i style="width:39%;background:var(--blue-450)"></i></div><span class="vv">¥9.1 <small>39%</small></span></div>
+            <div class="meter-row"><span class="nm">搬运引擎</span><div class="track"><i style="width:9%;background:var(--blue-250)"></i></div><span class="vv">¥2.1 <small>9%</small></span></div>
+            <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px">超月度预算自动熔断：非审核中的生成任务排队等待</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="t">本月流水（三线合并）</span><span class="s">净利 ¥75.5</span></div>
+        <div class="card-bd" style="padding-top:6px">
+          <table class="tbl">
+            <thead><tr><th>时间</th><th>线</th><th>事项</th><th class="num">金额</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">12-14 09:41</td><td><span class="chip blue">售货机</span></td><td>恋爱脑晚期诊断书</td><td class="num" style="color:var(--good-text);font-weight:700">+9.90</td></tr>
+              <tr><td class="mono">12-14 08:03</td><td><span class="chip blue">售货机</span></td><td>你的人格浓度是什么味</td><td class="num" style="color:var(--good-text);font-weight:700">+1.00</td></tr>
+              <tr><td class="mono">12-13 22:17</td><td><span class="chip blue">售货机</span></td><td>搞钱欲浓度自测</td><td class="num" style="color:var(--good-text);font-weight:700">+19.90</td></tr>
+              <tr><td class="mono">12-13 10:02</td><td><span class="chip warn">底座</span></td><td>AI 消耗 · 小说批产 ch8-10</td><td class="num" style="font-weight:700">−3.80</td></tr>
+              <tr><td class="mono">12-12 21:40</td><td><span class="chip" style="color:#c25517;border-color:rgba(244,114,48,.5)">小说</span></td><td>知乎盐值收益 · 3 章</td><td class="num" style="color:var(--good-text);font-weight:700">+12.60</td></tr>
+              <tr><td class="mono">12-12 15:20</td><td><span class="chip blue">售货机</span></td><td>模板素材采购（授权可转售）</td><td class="num" style="font-weight:700">−14.90</td></tr>
+              <tr><td class="mono">12-11 20:08</td><td><span class="chip blue">售货机</span></td><td>班味浓度超标检测</td><td class="num" style="color:var(--good-text);font-weight:700">+9.90</td></tr>
+              <tr><td class="mono">12-10 09:15</td><td><span class="chip warn">底座</span></td><td>AI 消耗 · 测试题生成 ×6</td><td class="num" style="font-weight:700">−4.90</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- ============ 抽屉 / modal / toast ============ -->
+<div class="drawer-mask" id="drawerMask" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="dh"><span class="t" id="dwTitle">商品详情</span><span style="flex:1"></span><button class="icon-btn" onclick="closeDrawer()">✕</button></div>
+  <div class="db" id="dwBody"></div>
+</div>
+<div class="modal-mask" id="qrModal">
+  <div class="modal">
+    <div class="mt">扫码续期闲鱼登录</div>
+    <div class="ms">打开闲鱼 App → 扫一扫 · Cookie 30 天有效，扫码后自动回写 fish.py 会话</div>
+    <div class="qr-box" id="qrBox"></div>
+    <div style="text-align:center;font-size:12px;color:var(--ink-3);margin-bottom:16px" id="qrStatus">等待扫码…（演示：点击「我已扫码」模拟成功）</div>
+    <div class="mf"><button class="btn ghost" onclick="closeQR()">取消</button><button class="btn primary" onclick="qrOK()">我已扫码</button></div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+<div class="tooltip" id="tt"></div>
+
+<script>
+/* ================= 数据 ================= */
+const GOODS=[0,0,9.9,0,1,9.9,0,19.9,9.9,0,9.9,1,20.9,19.8];           // Σ102.2
+const NOVEL=[0,0,0,0,0,0,0,0,0,3.2,3.1,3.3,0,3.0];                     // Σ12.6
+const DAYS=Array.from({length:14},(_,i)=>'12-'+String(i+1).padStart(2,'0'));
+const PRODUCTS=[
+ {id:'G0003',title:'你的人格浓度是什么味',emo:'☕',grad:'linear-gradient(135deg,#8e7cf0,#5a8dee)',price:1.0,state:'在售',views:47,wants:3,listed:'12-09',item:'1106791881798',topic:'MBTI式人格测试'},
+ {id:'G0006',title:'班味浓度超标检测',emo:'💼',grad:'linear-gradient(135deg,#f2a600,#f47230)',price:9.9,state:'在售',views:63,wants:5,listed:'12-11',item:'1106819923011',topic:'班味浓度检测',hot:false},
+ {id:'G0007',title:'恋爱脑晚期诊断书',emo:'💊',grad:'linear-gradient(135deg,#ee7fac,#e24d8b)',price:9.9,state:'在售',views:156,wants:11,listed:'12-11',item:'1106819947882',topic:'恋爱脑晚期诊断',hot:true},
+ {id:'G0008',title:'搞钱欲浓度自测',emo:'🤑',grad:'linear-gradient(135deg,#00b894,#00a888)',price:19.9,state:'在售',views:89,wants:6,listed:'12-12',item:'1106823115620',topic:'搞钱欲浓度自测'},
+ {id:'G0009',title:'社恐生存能力评估',emo:'🌵',grad:'linear-gradient(135deg,#6ec3c9,#3f9bb0)',price:1.0,state:'在售',views:31,wants:2,listed:'12-12',item:'1106823130994',topic:'社恐生存能力评估'},
+ {id:'G0010',title:'简历模板合集 · 12 套',emo:'📄',grad:'linear-gradient(135deg,#b0a8f5,#8e7cf0)',price:9.9,state:'售罄',views:120,wants:9,listed:'12-08',item:'1106799900233',topic:'简历模板合集',sold:true},
+];
+const ORDERS=[
+ {t:'12-14 09:41',title:'恋爱脑晚期诊断书',amt:9.9,st:'done',stx:'已发货 · 已入账'},
+ {t:'12-14 08:03',title:'你的人格浓度是什么味',amt:1.0,st:'done',stx:'已发货 · 已入账'},
+ {t:'12-13 22:17',title:'搞钱欲浓度自测',amt:19.9,st:'done',stx:'已发货 · 已入账'},
+ {t:'12-13 19:55',title:'简历模板合集',amt:9.9,st:'done',stx:'已发货 · 已入账'},
+];
+const THEMES=[
+ {n:'MBTI 式人格测试',cat:'人格',heat:3,comp:'竞争高',price:'¥9.9'},
+ {n:'班味浓度检测',cat:'情绪',heat:3,comp:'竞争中',price:'¥9.9'},
+ {n:'恋爱脑晚期诊断',cat:'恋爱',heat:3,comp:'竞争低',price:'¥9.9'},
+ {n:'搞钱欲浓度自测',cat:'搞钱',heat:2,comp:'竞争低',price:'¥19.9'},
+ {n:'社恐生存能力评估',cat:'社交',heat:2,comp:'竞争中',price:'¥1 引流'},
+ {n:'发疯文学人格鉴定',cat:'情绪',heat:3,comp:'竞争低',price:'¥9.9'},
+ {n:'淡人浓人鉴定所',cat:'人格',heat:2,comp:'竞争中',price:'¥9.9'},
+ {n:'考研政治摸底卷（马原）',cat:'学业',heat:2,comp:'竞争高',price:'¥19.9'},
+ {n:'考公常识摸底卷',cat:'学业',heat:2,comp:'竞争高',price:'¥19.9'},
+ {n:'四六级抢救卷',cat:'学业',heat:1,comp:'竞争中',price:'¥9.9'},
+ {n:'简历模板合集',cat:'模板',heat:2,comp:'竞争低',price:'¥9.9'},
+ {n:'情侣吵架翻译机',cat:'恋爱',heat:1,comp:'竞争低',price:'¥1 引流'},
+];
+const CHAPS=[
+ {n:1,q:78},{n:2,q:85},{n:3,q:80},{n:4,q:83},{n:5,q:79},{n:6,q:84},{n:7,q:86},
+ {n:8,q:84,st:'review'},{n:9,q:81,st:'review'},{n:10,st:'run'},{n:11,st:'queued'},{n:12,st:'queued'},
+];
+const MATS=[
+ {t:'Muddy Puddles 2',emo:'🦆',g:'linear-gradient(135deg,#8e7cf0,#5a8dee)'},{t:'Hide & Seek Song',emo:'🎵',g:'linear-gradient(135deg,#f2a600,#f47230)'},
+ {t:'Mama Cat & Kittens',emo:'🐈',g:'linear-gradient(135deg,#ee7fac,#e24d8b)'},{t:'Try Not To Laugh',emo:'😂',g:'linear-gradient(135deg,#00b894,#00a888)',st:'pub'},
+ {t:'Booba Cinema Hall',emo:'🧒',g:'linear-gradient(135deg,#6ec3c9,#3f9bb0)'},{t:'Vlad and Niki',emo:'🎬',g:'linear-gradient(135deg,#b0a8f5,#8e7cf0)'},
+ {t:'German Shepherd',emo:'🐕',g:'linear-gradient(135deg,#f47230,#ec4647)',st:'fail'},{t:'Baby Why Crying',emo:'🍼',g:'linear-gradient(135deg,#84b9f3,#257de0)',st:'fail'},
+];
+const CAL=[
+ {d:'周一 12-08',evs:[{t:'笔记 · 班味',c:'pub'}]},
+ {d:'周二 12-09',evs:[{t:'笔记 · 人格浓度',c:'pub'},{t:'闲鱼上架 G0003',c:''}]},
+ {d:'周三 12-10',evs:[]},
+ {d:'周四 12-11',evs:[{t:'笔记 · 恋爱脑',c:'pub'},{t:'闲鱼上架 ×2',c:''}],today:true},
+ {d:'周五 12-12',evs:[{t:'笔记 · 考研人',c:'plan'}]},
+ {d:'周六 12-13',evs:[{t:'笔记 · 猫猫合集',c:'plan'},{t:'小说批产 ch10-12',c:'plan'}]},
+ {d:'周日 12-14',evs:[{t:'笔记 · 待生成',c:'plan'}]},
+];
+const ASSETS=[
+ {t:'班味浓度测试题（8 题 · 4 档）',d:'AI 自产 · 12-10 生成 · 质量分 88',tags:['售货机主力'],
+  flow:[['n1','📦 闲鱼 G0006','¥9.9 · 在售'],['n2','📣 小红书笔记','浏览 389 · 成交 2 单'],['n3','📚 小说素材','《打工宇宙》设定候选']]},
+ {t:'猫咪狗狗视频素材（12 条）',d:'搬运采集 · 授权合规已过 vet',tags:['引流资产'],
+  flow:[['n2','📣 小红书 ×4 篇','浏览 1,247'],['n1','📦 挂链 G0009','引流成交 3 单']]},
+ {t:'《长安快递铺》书稿（7/12 章）',d:'小说工厂 · 2.16 万字 · 质量分 82',tags:['内容资产'],
+  flow:[['n3','知的 知乎专栏','盐值 ¥12.6'],['n3','🍅 番茄小说','待签约'],['n1','🧬 角色测试题','衍生商品候选']]},
+];
+
+/* ================= 工具 ================= */
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function toast(msg){const t=el('div','toast');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),320)},3400)}
+function nav(v){$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===v));$$('.view').forEach(x=>x.classList.remove('active'));$('#view-'+v).classList.add('active');
+ const names={dash:'驾驶舱',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',assets:'资产库',accounts:'账号中心',tasks:'任务调度',ledger:'统一台账'};$('#pageTitle').textContent=names[v];window.scrollTo({top:0})}
+$$('.nav-item').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.view)));
+$('#bellBtn').addEventListener('click',e=>{e.stopPropagation();$('#bellPanel').classList.toggle('open')});
+document.addEventListener('click',e=>{if(!e.target.closest('#bellPanel'))$('#bellPanel').classList.remove('open')});
+function showTT(e,html){const t=$('#tt');t.innerHTML=html;t.style.opacity='1';t.style.left=Math.min(e.clientX+14,window.innerWidth-160)+'px';t.style.top=(e.clientY+14)+'px'}
+function hideTT(){$('#tt').style.opacity='0'}
+
+/* ================= 图表 ================= */
+function drawStack(){
+ const W=640,H=240,P={l:38,r:14,t:14,b:26};
+ const tot=GOODS.map((v,i)=>v+NOVEL[i]);const max=Math.ceil(Math.max(...tot)/10)*10;
+ const x=i=>P.l+(W-P.l-P.r)*(i/13),y=v=>H-P.b-(H-P.t-P.b)*(v/max);
+ let g='',tk='';
+ for(let v=0;v<=max;v+=10){g+=`<line x1="${P.l}" y1="${y(v)}" x2="${W-P.r}" y2="${y(v)}" stroke="#e7e7e7"/>`;tk+=`<text x="${P.l-8}" y="${y(v)+4}" text-anchor="end" font-size="10.5" fill="#9c9c9c">${v}</text>`}
+ let xl='';DAYS.forEach((d,i)=>{if(i%2===0)xl+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="10" fill="#9c9c9c">${d}</text>`});
+ // 堆叠柱：小说(下,橙) + 货物(上,蓝)，2px 间隙
+ let bars='',hits='';
+ GOODS.forEach((v,i)=>{
+  const n=NOVEL[i];const bw=16;
+  const gx=x(i)-bw/2;
+  let h1=n*(H-P.t-P.b)/max,h2=v*(H-P.t-P.b)/max;
+  bars+=`<rect x="${gx}" y="${y(n)}" width="${bw}" height="${Math.max(0,h1-1)}" rx="0" fill="#f47230"/>`;
+  if(v>0){bars+=`<rect x="${gx}" y="${y(n+v)}" width="${bw}" height="${Math.max(0,h2-1)}" rx="0" fill="#257de0"/>`;
+   bars+=`<rect x="${gx}" y="${y(n+v)}" width="${bw}" height="4" rx="2" fill="#257de0"/>`;}
+  hits+=`<rect class="hb" data-i="${i}" x="${x(i)-(W-P.l-P.r)/28}" y="${P.t}" width="${(W-P.l-P.r)/14}" height="${H-P.t-P.b}" fill="transparent"/>`;
+ });
+ $('#stackChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}${tk}${xl}${bars}${hits}</svg>
+ <div style="display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--ink-2)">
+  <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:8px;border-radius:2px;background:#257de0"></span>自动售货机</span>
+  <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:8px;border-radius:2px;background:#f47230"></span>小说工厂</span>
+ </div>`;
+ $('#stackChart').querySelectorAll('rect.hb').forEach(h=>{
+  h.addEventListener('pointermove',e=>{const i=+h.dataset.i;
+   showTT(e,`<div class="tt-d">${DAYS[i]}</div>
+   <div class="row-k"><span class="key" style="background:#257de0"></span><span class="tt-v">¥${GOODS[i].toFixed(1)}</span></div>
+   <div class="row-k"><span class="key" style="background:#f47230"></span><span class="tt-v">¥${NOVEL[i].toFixed(1)}</span></div>`)});
+  h.addEventListener('pointerleave',hideTT);
+ });
+}
+function drawFly(){
+ const nodes=[
+  {x:200,y:36,t:'📚 内容生产',s:'小说工厂 · 自产测试题',c:'#6a4ce2'},
+  {x:392,y:150,t:'📣 分发引流',s:'搬运引擎 · 小红书笔记',c:'#f47230'},
+  {x:200,y:264,t:'📦 交易变现',s:'自动售货机 · 闲鱼',c:'#257de0'},
+  {x:8,y:150,t:'🧬 资产复用',s:'资产库 · 一鱼多吃',c:'#00b894'},
+ ];
+ let s=`<svg viewBox="0 0 400 300" role="img" aria-label="商业飞轮">`;
+ // 环形箭头（四段弧）
+ const cx=200,cy=150,rx=150,ry=112;
+ const arcs=[
+  `M ${cx+rx*0.62} ${cy-ry*0.85} A ${rx} ${ry} 0 0 1 ${cx+rx*0.95} ${cy-ry*0.12}`,
+  `M ${cx+rx*0.95} ${cy+ry*0.12} A ${rx} ${ry} 0 0 1 ${cx+rx*0.62} ${cy+ry*0.85}`,
+  `M ${cx-rx*0.62} ${cy+ry*0.85} A ${rx} ${ry} 0 0 1 ${cx-rx*0.95} ${cy+ry*0.12}`,
+  `M ${cx-rx*0.95} ${cy-ry*0.12} A ${rx} ${ry} 0 0 1 ${cx-rx*0.62} ${cy-ry*0.85}`,
+ ];
+ arcs.forEach(a=>{s+=`<path d="${a}" fill="none" stroke="#c2c2c2" stroke-width="2" marker-end="url(#arr)"/>`});
+ s+=`<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2c2c2"/></marker></defs>`;
+ s+=`<circle cx="200" cy="150" r="46" fill="#f9f9f9" stroke="#e7e7e7"/>
+     <text x="200" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="#191919">planB</text>
+     <text x="200" y="163" text-anchor="middle" font-size="10" fill="#666666">三条线 · 一个底座</text>`;
+ nodes.forEach(n=>{
+  s+=`<g><rect x="${n.x-70}" y="${n.y-24}" width="140" height="48" rx="10" fill="#ffffff" stroke="${n.c}" stroke-width="1.5"/>
+  <text x="${n.x}" y="${n.y-2}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#191919">${n.t}</text>
+  <text x="${n.x}" y="${n.y+14}" text-anchor="middle" font-size="9.5" fill="#666666">${n.s}</text></g>`;
+ });
+ s+='</svg>';
+ $('#flywheel').innerHTML=s;
+}
+function drawSparks(){
+ $$('.spark').forEach(sp=>{
+  const d=sp.dataset.spark.split(',').map(Number);const W=96,H=26;
+  const max=Math.max(...d),min=Math.min(...d);
+  const x=i=>2+(W-6)*(i/(d.length-1)),y=v=>H-3-(H-8)*((v-min)/((max-min)||1));
+  const pts=d.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+  sp.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+   <polyline points="${pts}" fill="none" stroke="#c2c2c2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+   <circle cx="${x(d.length-1)}" cy="${y(d[d.length-1])}" r="3" fill="#257de0" stroke="#fff" stroke-width="1.5"/></svg>`;
+ });
+}
+
+/* ================= 小说工厂 ================= */
+function renderChaps(){
+ const w=$('#chapTrack');w.innerHTML='';
+ CHAPS.forEach(c=>{
+  const d=el('div','chap '+(c.st||'done'));
+  d.appendChild(el('b',null,'ch'+c.n));
+  d.appendChild(el('small',null,c.q?('质 '+c.q):(c.st==='run'?'生成中':'排队')));
+  d.title='第 '+c.n+' 章';
+  w.appendChild(d);
+ });
+}
+
+/* ================= 搬运引擎 ================= */
+function renderMats(){
+ const w=$('#matGrid');w.innerHTML='';
+ MATS.forEach(m=>{
+  const c=el('div','mat'+(m.st==='fail'?' fail':''));
+  const th=el('div','th');th.style.background=m.g;th.textContent=m.st==='fail'?'⚠️':m.emo;
+  if(m.st==='pub'){const s=el('span','chip good','✓ 已发');s.style.cssText='position:absolute;right:5px;top:5px';th.style.position='relative';th.appendChild(s)}
+  if(m.st==='fail'){const s=el('span','chip crit','失败');s.style.cssText='position:absolute;right:5px;top:5px';th.style.position='relative';th.appendChild(s)}
+  c.appendChild(th);
+  const bd=el('div','bd');bd.appendChild(el('b',null,m.t));
+  bd.appendChild(document.createTextNode(m.st==='fail'?'collect_failed · 可重试':(m.st==='pub'?'published · 乐云一':'collected · 待改写')));
+  c.appendChild(bd);w.appendChild(c);
+ });
+ // 追加汇总卡
+ const sum=el('div','mat');sum.style.cssText='border-style:dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink-3);font-size:11.5px;text-align:center';
+ sum.innerHTML='<div style="font-size:22px">＋22</div>collect_failed<br>批量重试';
+ sum.onclick=()=>toast('🔁 已加入重试队列（需先修复采集）');
+ w.appendChild(sum);
+}
+function renderCal(){
+ const w=$('#calGrid');w.innerHTML='';
+ CAL.forEach(d=>{
+  const day=el('div','day'+(d.today?' today':''));
+  day.appendChild(el('div','dn',d.d));
+  d.evs.forEach(e=>{day.appendChild(el('div','ev '+(e.c||''),e.t))});
+  if(!d.evs.length)day.appendChild(el('div','ev plan','— 无排期 —'));
+  w.appendChild(day);
+ });
+}
+
+/* ================= 资产库 ================= */
+function renderAssets(){
+ const w=$('#assetList');w.innerHTML='';
+ ASSETS.forEach(a=>{
+  const c=el('div','card asset-card');
+  const main=el('div','amain');
+  main.appendChild(el('div','at','🧬 '+a.t));
+  main.appendChild(el('div','ad',a.d));
+  const tags=el('div','tags');a.tags.forEach(t=>{const ch=el('span','chip blue',t);tags.appendChild(ch)});main.appendChild(tags);
+  c.appendChild(main);
+  const flow=el('div');flow.style.cssText='display:flex;flex-direction:column;gap:10px;justify-content:center';
+  const row=el('div','flow');
+  a.flow.forEach((f,i)=>{
+   if(i>0)row.appendChild(el('span','arw','→'));
+   const n=el('span','node '+f[0]);n.innerHTML='<b>'+f[1]+'</b>';const sm=document.createElement('span');sm.style.cssText='font-size:10.5px;color:var(--ink-3)';sm.textContent=f[2];n.appendChild(sm);
+   row.appendChild(n);
+  });
+  flow.appendChild(row);
+  const note=el('div');note.style.cssText='font-size:11px;color:var(--ink-3)';
+  note.textContent='流转路径自动追踪 · 成交归因到源资产';
+  flow.appendChild(note);
+  c.appendChild(flow);
+  w.appendChild(c);
+ });
+}
+
+/* ================= 货物 ================= */
+function renderGoodsWall(){
+ const w=$('#goodsWall');w.innerHTML='';
+ PRODUCTS.forEach(p=>{
+  const c=el('div','card pcard'+(p.sold?' sold':''));
+  const cov=el('div','cover');cov.style.background=p.grad;
+  cov.appendChild(el('span','emo',p.emo));
+  const pr=el('span','price');pr.textContent='¥'+p.price;cov.appendChild(pr);
+  const st=el('span','st');const chip=el('span','chip '+(p.sold?'warn':(p.hot?'good':'')));
+  chip.textContent=p.sold?'⚠️ 售罄':(p.hot?'🔥 热卖':'● 在售');st.appendChild(chip);cov.appendChild(st);
+  c.appendChild(cov);
+  const bd=el('div','bd');
+  bd.appendChild(el('div','ti',p.title));
+  bd.appendChild(el('div','meta',`👁 ${p.views} · ⭐${p.wants} · ${p.listed} 上架`));
+  const ops=el('div','ops');
+  const b1=el('button','btn sm ghost','擦亮');b1.onclick=e=>{e.stopPropagation();toast('✨ '+p.id+' 已擦亮')};
+  const b2=el('button','btn sm ghost');b2.textContent=p.sold?'一键重上':'复制链接';
+  b2.onclick=e=>{e.stopPropagation();toast(p.sold?'✅ 已重新上架':'📋 链接已复制 goofish.com/item?id='+p.item)};
+  ops.appendChild(b1);ops.appendChild(b2);bd.appendChild(ops);
+  c.appendChild(bd);c.onclick=()=>openDrawer(p);w.appendChild(c);
+ });
+}
+function renderOrderMini(){
+ const tb=$('#orderMini');tb.innerHTML='';
+ ORDERS.forEach(o=>{
+  const tr=el('tr');
+  tr.innerHTML=`<td class="mono">${o.t}</td><td><b>${o.title}</b></td><td class="num" style="font-weight:700">¥${o.amt.toFixed(2)}</td><td style="font-size:12px;color:var(--ink-2)">IM 直发</td><td><span class="chip good">✓ ${o.stx}</span></td>`;
+  tb.appendChild(tr);
+ });
+}
+function openDrawer(p){
+ $('#dwTitle').textContent=p.id+' · '+p.title;
+ const b=$('#dwBody');b.innerHTML='';
+ const cover=el('div');cover.style.cssText=`height:120px;border-radius:10px;background:${p.grad};display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:16px`;cover.textContent=p.emo;b.appendChild(cover);
+ const s1=el('div');s1.appendChild(el('div',null,'上架信息')).style.cssText='font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:8px';
+ const kv=el('div','kv2');
+ [['item_id',p.item],['链接','goofish.com/item?id='+p.item],['价格','¥'+p.price.toFixed(2)],['发货','IM 直发（im_direct · 自动分片）'],['会话','fish.py · Cookie 12-09 续期'],['关联引流','笔记 ×1（小红书 · 乐云一）']].forEach(([k,v])=>{kv.appendChild(el('div','k',k));kv.appendChild(el('div',null,v))});
+ s1.appendChild(kv);b.appendChild(s1);
+ const ops=el('div');ops.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:18px';
+ ['✨ 擦亮','📋 复制链接','📣 生成引流文案','⬇️ 下架'].forEach((t,i)=>{const btn=el('button','btn '+(i===0?'primary':'ghost'),t);btn.onclick=()=>toast(t.slice(2)+'：'+p.id+' 已执行（演示）');ops.appendChild(btn)});
+ b.appendChild(ops);
+ $('#drawer').classList.add('open');$('#drawerMask').classList.add('open');
+}
+function closeDrawer(){$('#drawer').classList.remove('open');$('#drawerMask').classList.remove('open')}
+
+/* ================= 向导 ================= */
+let selThemes=new Set(),curCat='全部',prodTimer=null,selRev=new Set();
+const CATS=['全部','人格','情绪','恋爱','搞钱','社交','学业','模板'];
+function renderCats(){const w=$('#catFilter');w.innerHTML='';CATS.forEach(c=>{const b=el('button','cat-chip'+(c===curCat?' on':''),c);b.onclick=()=>{curCat=c;renderCats();renderThemes()};w.appendChild(b)})}
+function renderThemes(){
+ const w=$('#themeGrid');w.innerHTML='';
+ THEMES.filter(t=>curCat==='全部'||t.cat===curCat).forEach(t=>{
+  const idx=THEMES.indexOf(t);
+  const c=el('div','theme'+(selThemes.has(idx)?' sel':''));
+  c.appendChild(el('div','ck','✓'));c.appendChild(el('div','name',t.n));
+  const tags=el('div','tags');
+  const h=el('span','chip');h.textContent='🔥'.repeat(t.heat);tags.appendChild(h);
+  const cp=el('span','chip');cp.textContent=t.comp;tags.appendChild(cp);
+  const pc=el('span','chip blue');pc.textContent='建议 '+t.price;tags.appendChild(pc);
+  c.appendChild(tags);
+  c.onclick=()=>{selThemes.has(idx)?selThemes.delete(idx):selThemes.add(idx);renderThemes();updThemeInfo()};
+  w.appendChild(c);
+ });
+}
+function selAllThemes(on){selThemes.clear();if(on)THEMES.forEach((_,i)=>selThemes.add(i));renderThemes();updThemeInfo()}
+function updThemeInfo(){const n=selThemes.size;$('#themeInfo').textContent=`已选 ${n} 个主题 · 预计产出 ${n} 套 + ${n} 篇引流文案`;$('#toStep2').disabled=n===0}
+function openWizard(){$('#wizardPanel').style.display='block';goStep(1);$('#wizardPanel').scrollIntoView({behavior:'smooth'})}
+function goStep(n){
+ $$('.wiz-step').forEach(s=>s.style.display=s.dataset.step==String(n)?'':'none');
+ $$('#stepper .step').forEach(s=>{const k=+s.dataset.step;s.classList.toggle('cur',k===n);s.classList.toggle('done',k<n)});
+ $$('#stepper .step-line').forEach((l,i)=>l.classList.toggle('done',i<n-1));
+ if(n===3)startProduction();if(n===4)renderRevWall();
+}
+$$('.seg').forEach(sg=>{sg.querySelectorAll('button').forEach(b=>{b.onclick=()=>{sg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on')}})});
+$$('.tier').forEach(t=>t.onclick=()=>{$$('.tier').forEach(x=>x.classList.remove('sel'));t.classList.add('sel')});
+function updSim(){let total=0;$$('[data-sim]').forEach(sl=>{const p=+sl.dataset.sim,m=p*(+sl.value)*30;total+=m;const o=$(`[data-out="${p}"]`);if(o)o.textContent='¥'+m.toLocaleString()});$('#simTotal').textContent='¥'+total.toLocaleString()}
+$$('[data-sim]').forEach(sl=>sl.addEventListener('input',updSim));
+function startProduction(){
+ clearInterval(prodTimer);
+ const list=(selThemes.size?Array.from(selThemes).map(i=>THEMES[i].n):THEMES.slice(0,6).map(t=>t.n));
+ const q=$('#prodQueue');q.innerHTML='';
+ $('#prodReport').classList.remove('show');$('#toStep4').disabled=true;$('#prodInfo').textContent='生产中…';
+ const items=list.map(name=>{
+  const it=el('div','qitem');
+  it.appendChild(el('div','qn',name));
+  const st=el('div','stages');st.innerHTML='<span class="st s1">⚙️ 生成</span><span class="arw">→</span><span class="st s2">🛡️ 合规</span><span class="arw">→</span><span class="st s3">📦 商品化</span>';
+  it.appendChild(st);
+  const bar=el('div','bar');const i=el('i');bar.appendChild(i);it.appendChild(bar);q.appendChild(it);
+  return{el:it,bar:i,st};
+ });
+ let tick=0;const per=16;
+ prodTimer=setInterval(()=>{
+  tick++;let all=true;
+  items.forEach((it,idx)=>{
+   const prog=Math.max(0,Math.min(48,tick-idx*6));
+   it.bar.style.width=(prog/48*100)+'%';
+   const stage=Math.floor(prog/per);
+   it.st.querySelectorAll('.st').forEach((x,i2)=>{x.classList.toggle('ok',i2<stage);x.classList.toggle('run',i2===stage&&prog<48)});
+   if(prog<48)all=false;
+  });
+  if(all){clearInterval(prodTimer);$('#prodInfo').textContent='生产完成';$('#toStep4').disabled=false;
+   $('#prodReport').classList.add('show');
+   $('#prodReportTxt').textContent=`${items.length} 套商品全部就绪 · 0 套被合规拦截`;
+   $('#prodReportSub').textContent='AI 消耗 ¥'+(items.length*0.8).toFixed(1)+'（共享预算扣减）· 配套引流文案已生成';
+  }
+ },80);
+}
+function renderRevWall(){
+ const list=selThemes.size?Array.from(selThemes).map(i=>THEMES[i]):THEMES.slice(0,6);
+ const w=$('#revWall');w.innerHTML='';selRev.clear();updRevCnt();
+ const grads=['linear-gradient(135deg,#8e7cf0,#5a8dee)','linear-gradient(135deg,#f2a600,#f47230)','linear-gradient(135deg,#ee7fac,#e24d8b)','linear-gradient(135deg,#00b894,#00a888)','linear-gradient(135deg,#6ec3c9,#3f9bb0)','linear-gradient(135deg,#b0a8f5,#8e7cf0)'];
+ const emos=['🧠','🍵','💘','💵','🌵','📅'];
+ list.forEach((t,i)=>{
+  const c=el('div','rev-card');
+  const cov=el('div','cover');cov.style.background=grads[i%6];cov.appendChild(el('span','emo',emos[i%6]));
+  cov.appendChild(el('div','ck','✓'));c.appendChild(cov);
+  const bd=el('div','bd');
+  bd.appendChild(el('div','ti',t.n));
+  const ft=el('div','ft');ft.innerHTML=`<span class="pr">¥${t.price.replace(' 引流','')}</span><span class="chip">闲鱼</span>`;
+  bd.appendChild(ft);c.appendChild(bd);
+  c.onclick=()=>{selRev.has(i)?selRev.delete(i):selRev.add(i);c.classList.toggle('sel');updRevCnt()};
+  w.appendChild(c);
+ });
+}
+function selAllRev(on){const cards=$$('#revWall .rev-card');selRev.clear();if(on)cards.forEach((c,i)=>selRev.add(i));cards.forEach(c=>c.classList.toggle('sel',on));updRevCnt()}
+function updRevCnt(){const n=selRev.size,tot=$$('#revWall .rev-card').length;$('#revCnt').textContent=`已选 ${n} / ${tot}`;$('#approveBtn').disabled=n===0;$('#approveBtn').textContent=`批准 ${n} 套，加入上架队列`}
+function startListing(){
+ $('#approveBtn').disabled=true;
+ const items=Array.from(selRev).map(i=>$$('#revWall .rev-card')[i].querySelector('.ti').textContent);
+ $('#listQueueCard').style.display='block';
+ const q=$('#listQueue');q.innerHTML='';
+ const rows=items.map(name=>{
+  const r=el('div','lq-row');
+  const d1=el('div');d1.textContent=name;r.appendChild(d1);
+  const pb=el('div','pb');const i=el('i');pb.appendChild(i);r.appendChild(pb);
+  const st=el('div','stx','排队中…');r.appendChild(st);q.appendChild(r);
+  return{i,st};
+ });
+ let k=0;
+ function next(){
+  if(k>=rows.length){toast('🎉 '+rows.length+' 个商品全部上架成功！去看板查看');$('#approveBtn').disabled=false;return}
+  const r=rows[k];r.st.textContent='⏳ 限速等待 60s（演示加速）';
+  let p=0;const t=setInterval(()=>{p+=8;r.i.style.width=p+'%';
+   if(p>=100){clearInterval(t);r.st.innerHTML='<span style="color:var(--good-text);font-weight:700">✓ 已上架 · <span class="mono">11068'+(400000+k*137)+'</span></span>';k++;setTimeout(next,300)}
+  },60);
+ }
+ setTimeout(next,400);
+}
+
+/* ================= QR ================= */
+function fakeQR(){
+ const box=$('#qrBox');box.innerHTML='';
+ const N=21,cell=186/N;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 186 186');svg.style.cssText='width:100%;height:100%';
+ let rnd=42;const rand=()=>{rnd=(rnd*16807)%2147483647;return rnd/2147483647};
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+  const finder=(r<7&&c<7)||(r<7&&c>=N-7)||(r>=N-7&&c<7);
+  let on;
+  if(finder){const rr=r%14,cc=c%14;on=(rr===0||rr===6||cc===0||cc===6||(rr>=2&&rr<=4&&cc>=2&&cc<=4))}
+  else on=rand()>.52;
+  if(on){const x=document.createElementNS('http://www.w3.org/2000/svg','rect');
+   x.setAttribute('x',c*cell);x.setAttribute('y',r*cell);x.setAttribute('width',cell-.6);x.setAttribute('height',cell-.6);
+   x.setAttribute('rx',.8);x.setAttribute('fill','#191919');svg.appendChild(x)}
+ }
+ box.appendChild(svg);
+}
+function openQR(){$('#qrModal').classList.add('open');$('#bellPanel').classList.remove('open');fakeQR();$('#qrStatus').textContent='等待扫码…（演示：点击「我已扫码」模拟成功）'}
+function closeQR(){$('#qrModal').classList.remove('open')}
+function qrOK(){$('#qrStatus').innerHTML='<span style="color:var(--good-text);font-weight:700">✓ 扫码成功 · Cookie 已回写 fish.py</span>';setTimeout(()=>{closeQR();toast('✅ 闲鱼登录已续期，30 天免扫码')},900)}
+
+/* ================= 初始化 ================= */
+drawStack();drawFly();drawSparks();renderChaps();renderMats();renderCal();
+renderAssets();renderGoodsWall();renderOrderMini();renderCats();renderThemes();updSim();
+</script>
+</body>
+</html>

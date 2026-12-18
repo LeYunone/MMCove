@@ -1,0 +1,30 @@
+{
+  "llm": {
+    "provider": "anthropic",
+    "base_url": "https://open.bigmodel.cn/api/anthropic",
+    "api_key": "把这里换成你的key",
+    "model": "glm-4.6",
+    "temperature": 0.8,
+    "max_tokens": 8192,
+    "timeout": 600
+  },
+  "novel": {
+    "total_chapters": 12,
+    "words_per_chapter": 3000,
+    "max_review_rounds": 3,
+    "auto_approve_outline": false
+  },
+  "email": {
+    "smtp_host": "smtp.qq.com",
+    "smtp_port": 465,
+    "user": "你的QQ号@qq.com",
+    "auth_code": "QQ邮箱设置-账户-开启SMTP后获得的授权码",
+    "to": "收件邮箱@qq.com"
+  },
+  "imap": {
+    "host": "imap.qq.com",
+    "port": 993,
+    "user": "你的QQ号@qq.com",
+    "auth_code": "同一个授权码"
+  }
+}

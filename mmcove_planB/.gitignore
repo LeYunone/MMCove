@@ -1,0 +1,28 @@
+# 密钥与本地配置
+config.json
+
+# 运行时数据（内容库 / 会话 / 台账）
+store/
+store_*/
+
+# 部署与运维（含服务器信息，不入库）
+deploy/
+
+# 调试产物
+__pycache__/
+*.log
+*.png
+dump*.txt
+agent_*.log
+tunnel.log
+
+# 本地素材与外部参考资料
+library/
+local_fetch/
+ref_skillhub/
+docs/ref_goofish/
+
+# 编辑器 / 工具
+.claude/
+.idea/
+.vscode/
