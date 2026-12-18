@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PlanB · 小说流水线可视化配置台
+planB · 内容变现平台 · 配置台
 单文件 / 纯 Python 标准库 / 无外部依赖。运行后自动打开浏览器：
   python novel_ui.py            # 默认 http://127.0.0.1:8765
   python novel_ui.py --port 9000
 
-功能：
-  - SKILL 可视化编辑（写/评/审/改/去味等 7 个，即存即用，自动备份，可回滚）
-  - 流水线参数配置（章数/字数/评审轮数/LLM/邮箱）
-  - 项目运行台（启动 run/单步/批准/入库/打回，实时日志）
-仅监听 127.0.0.1，不对外网开放。
+定位：流水线 + AI 半自动/全自动生产内容，推到验收台，人工把关、调整、上架。
+
+版面：
+  - 工作台 / 验收台（全平台待办聚合）
+  - 小说工厂 / 搬运引擎 / 自动售货机 / 书单工厂
+  - 变现中心 / 拉新流水线 / 台账
+  - SKILL 库 / 任务调度 / 账号 · 登录态
+仅监听 127.0.0.1，不对外网开放；线上部署由服务器侧反代承担。
 """
 
 import argparse
@@ -2159,205 +2162,298 @@ HTML_PAGE = r"""
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>planB · 内容变现一体机</title>
+<title>planB · 内容变现平台</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="6" fill="%23b5382a"/><text x="16" y="22" font-size="15" text-anchor="middle" fill="%23fffdf7" font-family="serif" font-weight="700">印</text></svg>'>
 <style>
-:root{color-scheme:light;--bg:#f5f6f8;--surface:#fff;--ink:#1c1d22;--ink2:#5b5c66;--ink3:#98989f;
---line:#e7e8ee;--line2:#d8d9e0;--acc:#2f6fd6;--acc-soft:#edf3fc;--acc-line:#c3d7f2;
---novel:#6a4ce2;--novel-soft:#f1eefc;--media:#e8662a;--media-soft:#fdf1ea;--goods:#0d9b74;--goods-soft:#e9f7f2;
---ok:#0a8f2d;--ok-soft:#ecf7ef;--warn:#a06e00;--warn-soft:#fdf6e4;--bad:#c92a2a;--bad-soft:#fdf0ef;
---mono:Consolas,"Microsoft YaHei",monospace;--serif:Georgia,"SimSun",serif;
---ease:cubic-bezier(.22,.8,.26,1);--sh:0 1px 3px rgba(16,24,40,.05),0 3px 10px rgba(16,24,40,.06);--sh-lift:0 6px 18px rgba(16,24,40,.10)}
+/* ============ planB 编辑部设计系统 · 纸 / 墨 / 朱砂 ============ */
+:root{
+color-scheme:light;
+--paper:#f6f1e6;--paper2:#efe8d8;--card:#fffdf7;--card2:#faf6ea;
+--ink:#211c13;--ink2:#6d6553;--ink3:#a69d87;
+--line:#e5ddc9;--line2:#d3c9ae;
+--seal:#b5382a;--seal-soft:#f8ebe6;--seal-line:#e2c2ba;--seal-deep:#93281d;
+--novel:#5b4a8a;--novel-soft:#f0edf8;--novel-line:#d6cfe8;
+--media:#b2641f;--media-soft:#f9efe2;--media-line:#e8d0b0;
+--goods:#4a7c59;--goods-soft:#ecf4ec;--goods-line:#c2daca;
+--gold:#8a6d1f;--gold-soft:#f7f0da;--gold-line:#e2d5a8;
+--ok:#3e7d46;--ok-soft:#eaf3ea;--warn:#9a6b00;--warn-soft:#f9f2dc;--bad:#a93226;--bad-soft:#f9ecea;
+--serif:"Times New Roman","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+--sans:system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+--mono:Consolas,"Cascadia Mono","Microsoft YaHei",monospace;
+--eo:cubic-bezier(.16,1,.3,1);--ei:cubic-bezier(.22,.8,.26,1);
+--sh:0 1px 2px rgba(64,52,22,.06),0 4px 14px rgba(64,52,22,.07);
+--sh-lift:0 2px 4px rgba(64,52,22,.08),0 12px 30px rgba(64,52,22,.13);
+--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font:13.5px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-button{font-family:inherit;cursor:pointer}::selection{background:#d8e6fa}
-.side{position:fixed;left:0;top:0;bottom:0;width:216px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:40}
-.logo{padding:18px 18px 14px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
-.logo .mk{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#2f6fd6,#6a4ce2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 3px 8px rgba(47,111,214,.28)}
-.logo b{font-size:14.5px;display:block;line-height:1.2}.logo span{font-size:10.5px;color:var(--ink3)}
-.nav{padding:8px 10px;flex:1;overflow-y:auto}
-.ng{font-size:10.5px;color:var(--ink3);letter-spacing:1.5px;padding:14px 12px 5px}
-.nv{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:none;border-radius:8px;font-size:13.5px;color:var(--ink2);text-align:left;position:relative;margin-bottom:2px;transition:background .15s,transform .15s}
-.nv:hover{background:var(--bg);transform:translateX(2px)}
-.nv.on{background:var(--acc-soft);color:var(--acc);font-weight:700}
-.nv.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
-.nv.f1.on{background:var(--novel-soft);color:var(--novel)}.nv.f1.on::before{background:var(--novel)}
-.nv.f2.on{background:var(--media-soft);color:var(--media)}.nv.f2.on::before{background:var(--media)}
-.nv.f3.on{background:var(--goods-soft);color:var(--goods)}.nv.f3.on::before{background:var(--goods)}
-.nv.f4.on{background:#FFF7E6;color:#B8860B}.nv.f4.on::before{background:#B8860B}
-.nv.f5.on{background:var(--goods-soft);color:#0CA678}.nv.f5.on::before{background:#0CA678}
-.nv .ico{width:20px;text-align:center}
-.side .ft{padding:12px 16px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink3)}
-.main{margin-left:216px;min-height:100vh}
-.top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:0 26px;height:52px;display:flex;align-items:center;gap:12px}
-.top h1{font-size:15px;font-weight:800}.top .sp{flex:1}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface)}
-.dot{width:7px;height:7px;border-radius:50%}.dot.g{background:var(--ok)}.dot.y{background:#d99a00}
-.wrap{padding:22px 26px 70px;max-width:1280px}
+html{scroll-behavior:smooth}
+body{font:13.5px/1.65 var(--sans);background:var(--paper);color:var(--ink);
+background-image:radial-gradient(rgba(64,52,22,.028) 1px,transparent 1px);background-size:22px 22px}
+::selection{background:#efc9b8}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--seal)}
+/* ---- 侧栏 ---- */
+.side{position:fixed;left:0;top:0;bottom:0;width:212px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:40}
+.logo{padding:20px 18px 16px;border-bottom:1px solid var(--line);display:flex;gap:11px;align-items:center}
+.logo .mk{width:36px;height:36px;border-radius:8px;background:var(--seal);color:#fffdf7;display:flex;align-items:center;justify-content:center;font:700 17px/1 var(--serif);box-shadow:0 3px 10px rgba(181,56,42,.32);transform:rotate(-2deg)}
+.logo b{font:800 14.5px/1.25 var(--serif);display:block;letter-spacing:.5px}
+.logo span{font-size:10.5px;color:var(--ink3);letter-spacing:2px}
+.nav{padding:6px 12px;flex:1;overflow-y:auto}
+.ng{font:700 10px/1 var(--sans);color:var(--ink3);letter-spacing:3px;padding:16px 10px 6px}
+.nv{display:flex;align-items:center;gap:10px;width:100%;padding:7.5px 10px;border:0;background:none;border-radius:8px;font-size:13.5px;color:var(--ink2);text-align:left;position:relative;margin-bottom:1px;transition:background .18s var(--ei),color .18s var(--ei),transform .18s var(--ei)}
+.nv:hover{background:var(--paper);color:var(--ink);transform:translateX(3px)}
+.nv.on{background:var(--seal-soft);color:var(--seal-deep);font-weight:700}
+.nv.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--seal)}
+.nv .zi{width:24px;height:24px;border-radius:6px;border:1px solid var(--line2);background:var(--card);display:inline-flex;align-items:center;justify-content:center;font:700 12.5px/1 var(--serif);color:var(--ink2);flex-shrink:0;transition:all .18s var(--ei)}
+.nv.on .zi{border-color:var(--seal-line);background:var(--card);color:var(--seal)}
+.nv .cnt{margin-left:auto;font:700 11px/1 var(--mono);color:#fffdf7;background:var(--seal);border-radius:9px;padding:3px 7px}
+.nv .cnt.zero{display:none}
+.side .ft{padding:12px 18px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink3);line-height:1.8}
+.main{margin-left:212px;min-height:100vh}
+/* ---- 顶栏 ---- */
+.top{position:sticky;top:0;z-index:30;background:rgba(246,241,230,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:0 28px;height:54px;display:flex;align-items:center;gap:12px}
+.top h1{font:800 16px/1 var(--serif);letter-spacing:1px}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.dot{width:7px;height:7px;border-radius:50%}.dot.g{background:var(--ok)}.dot.y{background:#c78f00}
+.inbox-btn{display:inline-flex;align-items:center;gap:7px;font:700 12.5px/1 var(--sans);color:var(--seal-deep);padding:7px 14px;border:1.5px solid var(--seal-line);border-radius:99px;background:var(--card);transition:all .18s var(--ei)}
+.inbox-btn:hover{background:var(--seal-soft);border-color:var(--seal);transform:translateY(-1px)}
+.inbox-btn .n{font:800 11px/1 var(--mono);color:#fffdf7;background:var(--seal);border-radius:9px;padding:3px 7px}
+.inbox-btn .n.zero{background:var(--line2);color:var(--ink2)}
+/* ---- 版面 ---- */
+.wrap{padding:24px 28px 80px;max-width:1300px}
 .view{display:none}.view.on{display:block}
-@media(prefers-reduced-motion:no-preference){.view.on{animation:vf .25s var(--ease)}@keyframes vf{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh)}
-.card.lift{transition:transform .16s var(--ease),box-shadow .16s var(--ease)}.card.lift:hover{transform:translateY(-2px);box-shadow:var(--sh-lift)}
-.ch{display:flex;align-items:center;gap:10px;padding:14px 18px 4px;flex-wrap:wrap}.ch .t{font-size:14px;font-weight:800}.ch .s{font-size:12px;color:var(--ink3)}.ch .sp{flex:1}
+@media(prefers-reduced-motion:no-preference){
+.view.on{animation:vin .3s var(--eo)}
+@keyframes vin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.rise{animation:rise .45s var(--eo) both}
+@keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);transition:box-shadow .2s var(--ei),transform .2s var(--ei),border-color .2s var(--ei)}
+.card.lift:hover{transform:translateY(-2px);box-shadow:var(--sh-lift);border-color:var(--line2)}
+.ch{display:flex;align-items:center;gap:10px;padding:14px 18px 4px;flex-wrap:wrap}
+.ch .t{font:800 14.5px/1.3 var(--serif);letter-spacing:.5px}
+.ch .s{font-size:12px;color:var(--ink3)}
+.ch .sp{flex:1}
 .cb{padding:12px 18px 18px}
-.btn{border:1px solid var(--line2);background:var(--surface);border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:700;color:var(--ink2);transition:all .15s var(--ease)}
-.btn:hover{background:var(--bg)}.btn:active{transform:scale(.96)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{filter:brightness(1.07)}
-.btn.red{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn.sm{padding:3px 10px;font-size:12px;border-radius:6px}.btn:disabled{opacity:.4;cursor:default}
-.tag{display:inline-flex;align-items:center;font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
-.tag.b{color:var(--acc);border-color:var(--acc-line);background:var(--acc-soft)}
-.tag.g{color:var(--ok);border-color:#bfe3cb;background:var(--ok-soft)}
-.tag.w{color:var(--warn);border-color:#ecd9a0;background:var(--warn-soft)}
-.tag.r{color:var(--bad);border-color:#efc4c4;background:var(--bad-soft)}
-.tag.v{color:var(--novel);border-color:#d8cff5;background:var(--novel-soft)}
-.tag.o{color:var(--media);border-color:#f2cdb4;background:var(--media-soft)}
-.tag.t{color:var(--goods);border-color:#b1e2d2;background:var(--goods-soft)}
-.mono{font-variant-numeric:tabular-nums}.code{font-family:var(--mono);font-size:12px}.hint{font-size:11.5px;color:var(--ink3)}
+/* ---- 按钮 / 标签 ---- */
+.btn{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:6.5px 14px;font-size:12.5px;font-weight:700;color:var(--ink2);transition:all .16s var(--ei)}
+.btn:hover{background:var(--paper);color:var(--ink);border-color:var(--ink3)}
+.btn:active{transform:scale(.965)}
+.btn:focus-visible{outline:2px solid var(--seal);outline-offset:1px}
+.btn.pri{background:var(--seal);border-color:var(--seal);color:#fffdf7;box-shadow:0 2px 8px rgba(181,56,42,.25)}
+.btn.pri:hover{background:var(--seal-deep);border-color:var(--seal-deep);color:#fffdf7}
+.btn.red{background:var(--bad);border-color:var(--bad);color:#fffdf7}
+.btn.red:hover{background:#8f281e;border-color:#8f281e;color:#fffdf7}
+.btn.sm{padding:3.5px 10px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink2)}
+.btn.ghost:hover{background:var(--paper);color:var(--ink)}
+.seal-btn{border:1.5px solid var(--seal);color:var(--seal);background:var(--card);border-radius:7px;padding:5px 13px;font:700 12.5px/1 var(--serif);letter-spacing:2px;transition:all .16s var(--ei)}
+.seal-btn:hover{background:var(--seal);color:#fffdf7;box-shadow:0 3px 10px rgba(181,56,42,.3)}
+.seal-btn:active{transform:scale(.94)}
+.tag{display:inline-flex;align-items:center;font:600 11px/1.4 var(--sans);padding:2.5px 9px;border-radius:5px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap;background:var(--card)}
+.tag.b{color:var(--seal-deep);border-color:var(--seal-line);background:var(--seal-soft)}
+.tag.g{color:var(--ok);border-color:#c4ddc8;background:var(--ok-soft)}
+.tag.w{color:var(--warn);border-color:#e6d5a0;background:var(--warn-soft)}
+.tag.r{color:var(--bad);border-color:#e8c3bd;background:var(--bad-soft)}
+.tag.v{color:var(--novel);border-color:var(--novel-line);background:var(--novel-soft)}
+.tag.o{color:var(--media);border-color:var(--media-line);background:var(--media-soft)}
+.tag.t{color:var(--goods);border-color:var(--goods-line);background:var(--goods-soft)}
+.tag.y{color:var(--gold);border-color:var(--gold-line);background:var(--gold-soft)}
+.mono{font-variant-numeric:tabular-nums}.code{font-family:var(--mono);font-size:12px}
+.hint{font-size:11.5px;color:var(--ink3)}
+/* ---- 报表 KPI ---- */
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
 @media(max-width:1150px){.kpis{grid-template-columns:repeat(3,1fr)}}
-.kpi{padding:14px 16px}.kpi .l{font-size:12px;color:var(--ink3)}.kpi .v{font-size:22px;font-weight:800;margin-top:3px}.kpi .v small{font-size:12px;color:var(--ink3)}.kpi .d{font-size:11.5px;margin-top:3px;color:var(--ink3)}
+.kpi{padding:14px 16px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--line2);border-radius:2px}
+.kpi .l{font-size:12px;color:var(--ink3);letter-spacing:1px}
+.kpi .v{font:800 24px/1.2 var(--serif);margin-top:4px;letter-spacing:.5px}
+.kpi .v small{font:600 12px var(--sans);color:var(--ink3);letter-spacing:0}
+.kpi .d{font-size:11.5px;margin-top:3px;color:var(--ink3)}
+/* ---- 表格 ---- */
 table.tb{width:100%;border-collapse:collapse;font-size:13px}
-.tb th{text-align:left;font-size:11px;color:var(--ink3);font-weight:700;padding:7px 10px;border-bottom:1px solid var(--line2);background:#fafafd;white-space:nowrap}
-.tb td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.tb tr:last-child td{border-bottom:0}.tb td.n,.tb th.n{text-align:right;font-variant-numeric:tabular-nums}
-.tb tbody tr.rowc{cursor:pointer;transition:background .12s}.tb tbody tr.rowc:hover{background:#f6f9fe}
-.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:16px}
-.tab{border:0;background:none;padding:8px 16px;font-size:13.5px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-2px;border-radius:5px 5px 0 0}
-.tab:hover{background:var(--bg)}.tab.on{color:var(--acc);border-color:var(--acc);font-weight:800;background:var(--acc-soft)}
+.tb th{text-align:left;font-size:11px;color:var(--ink3);font-weight:700;letter-spacing:1.5px;padding:8px 10px;border-bottom:1.5px solid var(--line2);background:var(--card2);white-space:nowrap}
+.tb td{padding:8.5px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tb tr:last-child td{border-bottom:0}
+.tb td.n,.tb th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tb tbody tr.rowc{cursor:pointer;transition:background .14s}
+.tb tbody tr.rowc:hover{background:var(--card2)}
+/* ---- 页签 ---- */
+.tabs{display:flex;gap:2px;border-bottom:2px solid var(--line);margin-bottom:18px}
+.tab{border:0;background:none;padding:8px 16px;font-size:13.5px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;transition:all .16s var(--ei)}
+.tab:hover{background:var(--paper);color:var(--ink)}
+.tab.on{color:var(--seal-deep);border-color:var(--seal);font-weight:800;background:var(--seal-soft)}
 #v-novel .tab.on{color:var(--novel);border-color:var(--novel);background:var(--novel-soft)}
 #v-media .tab.on{color:var(--media);border-color:var(--media);background:var(--media-soft)}
 #v-goods .tab.on{color:var(--goods);border-color:var(--goods);background:var(--goods-soft)}
 .tp{display:none}.tp.on{display:block}
-@media(prefers-reduced-motion:no-preference){.tp.on{animation:vf .22s var(--ease)}}
-.hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(prefers-reduced-motion:no-preference){.tp.on{animation:vin .24s var(--eo)}}
+.hr{border:0;border-top:1px dashed var(--line2);margin:14px 0}
 .crumbs{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px}
-.crumbs a{color:var(--acc);cursor:pointer}.crumbs a:hover{text-decoration:underline}
+.crumbs a{color:var(--seal);cursor:pointer}.crumbs a:hover{text-decoration:underline}
 .crumbs .sep{color:var(--line2)}.crumbs b{font-weight:800}.crumbs .sub{color:var(--ink3);font-size:12px}
+/* ---- 卡片栅格 / 行 ---- */
 .repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-.mrepo-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 17px;cursor:pointer;box-shadow:var(--sh);transition:transform .16s var(--ease),box-shadow .16s var(--ease)}
-.mrepo-card:hover{transform:translateY(-2px);box-shadow:var(--sh-lift)}
-.mrepo-card h4{font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mrepo-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px 17px;cursor:pointer;box-shadow:var(--sh);transition:transform .18s var(--ei),box-shadow .18s var(--ei),border-color .18s var(--ei)}
+.mrepo-card:hover{transform:translateY(-2px);box-shadow:var(--sh-lift);border-color:var(--line2)}
+.mrepo-card h4{font:800 15px/1.4 var(--serif);margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:12.5px}.kv .k{color:var(--ink3)}
 .pgbar{display:flex;align-items:center;gap:6px;padding:10px 2px 0;flex-wrap:wrap}
-.pgbar .pgn{min-width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--ink3);transition:all .12s;padding:0 6px}
-.pgbar .pgn:hover:not(:disabled):not(.on){border-color:var(--acc);color:var(--acc)}
-.pgbar .pgn.on{background:var(--acc);border-color:var(--acc);color:#fff}.pgbar .pgn:disabled{opacity:.35;cursor:default}
+.pgbar .pgn{min-width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--card);font:700 12px var(--mono);color:var(--ink3);transition:all .14s;padding:0 6px}
+.pgbar .pgn:hover:not(:disabled):not(.on){border-color:var(--seal);color:var(--seal)}
+.pgbar .pgn.on{background:var(--seal);border-color:var(--seal);color:#fffdf7}
+.pgbar .pgn:disabled{opacity:.35;cursor:default}
 .pgbar .pginfo{font-size:12px;color:var(--ink3);margin-left:auto}
-.mwork{display:flex;gap:10px;padding:8px;border-radius:8px;cursor:pointer;align-items:center}
-.mwork:hover{background:#f5f8fd}.mwork.on{background:var(--acc-soft)}
-.mthumb{width:110px;height:62px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--bg);border:1px solid var(--line)}
+.mwork{display:flex;gap:11px;padding:9px;border-radius:8px;cursor:pointer;align-items:center;transition:background .15s}
+.mwork:hover{background:var(--card2)}
+.mthumb{width:112px;height:63px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--paper2);border:1px solid var(--line)}
 .mbody2{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px}
 .mbody2 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wlist{display:flex;flex-direction:column}
-.modal{position:fixed;inset:0;background:rgba(18,20,28,.45);z-index:70;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:36px 16px}
-.modal.open{display:flex}
-.mbox{width:640px;max-width:100%;background:var(--surface);border-radius:16px;box-shadow:0 24px 70px rgba(16,24,40,.28);animation:vf .22s var(--ease)}
-@media(prefers-reduced-motion:no-preference){}
+/* ---- 弹层 ---- */
+.modal{position:fixed;inset:0;background:rgba(34,27,14,.42);z-index:70;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:36px 16px;opacity:0;pointer-events:none;transition:opacity .22s var(--ei);backdrop-filter:blur(2px)}
+.modal.open{opacity:1;pointer-events:auto}
+.mbox{width:640px;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 24px 70px rgba(40,30,10,.35);transform:translateY(14px) scale(.97);opacity:0;transition:transform .26s var(--eo),opacity .26s var(--eo)}
+.modal.open .mbox{transform:none;opacity:1}
 .mhead{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.mhead .t{font-size:15px;font-weight:800}.mhead .sp{flex:1}
+.mhead .t{font:800 15.5px/1.3 var(--serif)}.mhead .sp{flex:1}
 .mbody{padding:18px 20px;max-height:70vh;overflow-y:auto}
-.mfoot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}.mfoot .info{margin-right:auto;font-size:12px;color:var(--ink3);align-self:center}
-.fl{font-size:12px;font-weight:800;color:var(--ink2);display:block;margin:12px 0 5px}
-.fin{width:100%;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--surface);font-family:inherit;resize:vertical}
-.fin:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.mfoot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+.mfoot .info{margin-right:auto;font-size:12px;color:var(--ink3);align-self:center;line-height:1.6}
+.fl{font-size:12px;font-weight:800;color:var(--ink2);display:block;margin:12px 0 5px;letter-spacing:1px}
+.fin{width:100%;padding:8.5px 12px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card);font-family:inherit;resize:vertical;transition:border-color .16s,box-shadow .16s}
+.fin:focus{outline:0;border-color:var(--seal);box-shadow:0 0 0 3px var(--seal-soft)}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.modec{border:1.5px solid var(--line);border-radius:11px;padding:12px;cursor:pointer;text-align:left;background:var(--surface);transition:all .15s var(--ease)}
-.modec:hover{border-color:var(--acc-line)}
-.modec.sel{border-color:var(--novel);box-shadow:0 0 0 3px var(--novel-soft)}
-.modec .mn{font-size:13px;font-weight:800}.modec .md{font-size:11px;color:var(--ink3);margin-top:3px}
-.skl{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px}
-.skl:hover{background:#f7f9fd}. skl:last-child{border-bottom:0}
+.modec{border:1.5px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;text-align:left;background:var(--card);transition:all .16s var(--ei)}
+.modec:hover{border-color:var(--ink3);transform:translateY(-1px)}
+.modec.sel{border-color:var(--seal);box-shadow:0 0 0 3px var(--seal-soft)}
+.modec .mn{font:800 13px/1.3 var(--serif)}.modec .md{font-size:11px;color:var(--ink3);margin-top:3px}
+/* ---- SKILL 编辑 / 终端 ---- */
+.skl{display:flex;align-items:center;gap:12px;padding:10px 10px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px;transition:background .15s}
+.skl:hover{background:var(--card2)}.skl:last-child{border-bottom:0}
+.skl.on{background:var(--seal-soft)}
 .skl .fn{font-weight:700;font-size:13px}.skl .fu{font-size:11.5px;color:var(--ink3)}.skl .sp{flex:1}
 .edbox{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.edbox textarea{width:100%;min-height:340px;border:0;outline:0;resize:vertical;padding:12px;font:12.5px/1.7 var(--mono);background:#fbfcfe}
-.edbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:#fafbfd;flex-wrap:wrap}
-.term{background:#20222a;border-radius:10px;padding:12px 14px;font:11.5px/1.8 var(--mono);color:#c9cbd6;max-height:240px;overflow-y:auto;white-space:pre-wrap}
+.edbox textarea{width:100%;min-height:340px;border:0;outline:0;resize:vertical;padding:12px;font:12.5px/1.7 var(--mono);background:#fbf8ef}
+.edbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--card2);flex-wrap:wrap}
+.term,.logstrip{background:#26221a;border-radius:9px;padding:11px 14px;font:11.5px/1.8 var(--mono);color:#d6cfba;max-height:240px;overflow-y:auto;white-space:pre-wrap}
 .chstat{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.cs{font-size:12px;padding:2px 8px;border-radius:5px;background:var(--panel,#f4f5f7);border:1px solid var(--line);color:var(--ink3)}
-.cs.done{border-color:#bfe3cb;background:var(--ok-soft);color:var(--ok)}
-.cs.reviewing{border-color:#ecd9a0;background:var(--warn-soft);color:var(--warn)}
+.cs{font-size:12px;padding:2px 8px;border-radius:5px;background:var(--card2);border:1px solid var(--line);color:var(--ink3)}
+.cs.done{border-color:#c4ddc8;background:var(--ok-soft);color:var(--ok)}
+.cs.reviewing{border-color:#e6d5a0;background:var(--warn-soft);color:var(--warn)}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-/* 变现扩展 · 流程卡与行控件 */
+/* ---- 流程卡 ---- */
 .rowform{display:grid;grid-template-columns:110px 1fr;gap:9px 10px;align-items:center}
 .rowform .rl{font-size:12.5px;color:var(--ink3);font-weight:600}
-.rowform select,.rowform input[type=text],.rowform input[type=number]{padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--surface);font-family:inherit;min-width:0}
+.rowform select,.rowform input[type=text],.rowform input[type=number]{padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card);font-family:inherit;min-width:0}
 .rowform select{width:auto;min-width:170px}
 .rowform input[type=text]{width:100%}
 .rowform .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.stepc{border:1.5px solid var(--line);border-radius:13px;padding:14px 16px;background:var(--surface);margin-bottom:12px;box-shadow:var(--sh)}
-.stepc:hover{border-color:var(--acc-line)}
-.stepc h5{font-size:13.5px;margin:0 0 4px;display:flex;gap:9px;align-items:center;font-weight:800}
-.stepc .num{width:22px;height:22px;border-radius:50%;background:var(--acc-soft);color:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0}
-.stepc .sd{font-size:12px;color:var(--ink3);margin:0 0 10px;line-height:1.75}
-.stepc .sd b{color:var(--ink1)}
-.logstrip{background:#20222a;border-radius:10px;padding:10px 14px;font:11.5px/1.8 var(--mono);color:#c9cbd6;max-height:170px;overflow-y:auto;white-space:pre-wrap;margin-top:10px}
-.guide{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);background:var(--acc-soft);border:1px dashed var(--acc-line);border-radius:10px;padding:9px 14px;margin-bottom:12px}
-.guide b{color:var(--acc)}
+.stepc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);margin-bottom:12px;box-shadow:var(--sh);transition:border-color .18s}
+.stepc:hover{border-color:var(--line2)}
+.stepc h5{font:800 13.5px/1.4 var(--serif);margin:0 0 4px;display:flex;gap:9px;align-items:center}
+.stepc .num{width:22px;height:22px;border-radius:50%;background:var(--seal-soft);color:var(--seal);display:inline-flex;align-items:center;justify-content:center;font:800 11.5px var(--mono);flex-shrink:0;border:1px solid var(--seal-line)}
+.stepc .sd{font-size:12px;color:var(--ink2);margin:0 0 10px;line-height:1.8}
+.stepc .sd b{color:var(--ink)}
+.guide{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);background:var(--gold-soft);border:1px dashed var(--gold-line);border-radius:10px;padding:10px 14px;margin-bottom:12px;line-height:1.8}
+.guide b{color:var(--gold)}
+/* ---- 阅读器 ---- */
 .readwrap{display:flex;gap:12px;height:calc(100vh - 210px)}
-.toc{width:300px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-y:auto;padding:8px;flex-shrink:0}
-.toc-item{padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;color:#4b5563}
-.toc-item:hover{background:#f5f8fd}.toc-item.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
-.toc-item .no{color:var(--ink3);font-size:12px;min-width:30px}
-.reader{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-y:auto;padding:28px 36px;min-width:0}
-.prose{font-size:18px;line-height:2;max-width:720px;white-space:pre-wrap;font-family:var(--serif);margin:0 auto}
-.toast{position:fixed;right:18px;bottom:18px;z-index:120;background:#22242b;color:#fff;border-radius:11px;padding:11px 16px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.28);display:none;max-width:440px}
-.empty{color:var(--ink3);padding:40px;text-align:center;background:var(--surface);border:1px dashed var(--line2);border-radius:14px;grid-column:1/-1}
+.toc{width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-y:auto;padding:8px;flex-shrink:0}
+.toc-item{padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:baseline;color:var(--ink2);transition:background .15s,color .15s}
+.toc-item:hover{background:var(--card2);color:var(--ink)}
+.toc-item.on{background:var(--seal-soft);color:var(--seal-deep);font-weight:700}
+.toc-item .no{color:var(--ink3);font-size:12px;min-width:30px;font-family:var(--mono)}
+.toc-item .ld{flex:1;border-bottom:1px dotted var(--line2);transform:translateY(-3px)}
+.reader{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-y:auto;padding:30px 40px;min-width:0}
+.prose{font-size:17.5px;line-height:2.15;max-width:700px;white-space:pre-wrap;font-family:var(--serif);margin:0 auto;text-align:justify}
+/* ---- 反馈 ---- */
+.toast{position:fixed;right:18px;bottom:18px;z-index:120;background:#2a2419;color:#f5efdf;border-radius:11px;padding:12px 18px 12px 15px;font-size:13px;box-shadow:0 10px 30px rgba(20,15,5,.4);display:none;max-width:460px;border-left:4px solid var(--seal);transform:translateY(12px);opacity:0;transition:transform .28s var(--eo),opacity .28s var(--eo)}
+.toast.show{display:block;transform:none;opacity:1}
+.toast.ok{border-left-color:#7fb98a}.toast.err{border-left-color:#e06a5c}
+.empty{color:var(--ink3);padding:46px 30px;text-align:center;background:var(--card);border:1.5px dashed var(--line2);border-radius:12px;grid-column:1/-1}
+.empty .big{font:700 15px/1.6 var(--serif);color:var(--ink2);display:block;margin-bottom:6px}
+.skel{border-radius:8px;background:linear-gradient(100deg,#eee7d4 40%,#f6f0e0 50%,#eee7d4 60%);background-size:200% 100%;animation:sk 1.3s infinite linear;height:52px;margin-bottom:8px}
+@keyframes sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+/* ---- 产出列表行 ---- */
+.outrow{display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s;border-radius:6px}
+.outrow:hover{background:var(--card2)}
+.outrow:last-child{border-bottom:0}
+.outrow .om{font:700 13px var(--serif);flex-shrink:0}
+/* ---- 验收台 ---- */
+.rv-item{display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--card);box-shadow:var(--sh);transition:transform .18s var(--ei),box-shadow .18s var(--ei),border-color .18s}
+.rv-item:hover{transform:translateY(-2px);box-shadow:var(--sh-lift)}
+.rv-zi{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 16px/1 var(--serif);flex-shrink:0;border:1.5px solid}
+.rv-zi.novel{color:var(--novel);border-color:var(--novel-line);background:var(--novel-soft)}
+.rv-zi.media{color:var(--media);border-color:var(--media-line);background:var(--media-soft)}
+.rv-zi.goods{color:var(--goods);border-color:var(--goods-line);background:var(--goods-soft)}
+.rv-item .tt{font:800 14px/1.4 var(--serif)}
+.rv-item .ss{font-size:12px;color:var(--ink2);margin-top:2px}
 </style>
 </head>
 <body>
 <aside class="side">
- <div class="logo"><div class="mk">P</div><div><b>planB 一体机</b><span>内容变现平台</span></div></div>
+ <div class="logo"><div class="mk">印</div><div><b>planB</b><span>内容变现平台</span></div></div>
  <nav class="nav">
-  <div class="ng">总览</div>
-  <button class="nv on" data-v="dash"><span class="ico">◈</span>驾驶舱</button>
+  <div class="ng">今 日</div>
+  <button class="nv on" data-v="dash"><span class="zi">览</span>工作台</button>
+  <button class="nv" data-v="review" id="nv-review"><span class="zi">审</span>验收台<span class="cnt zero" id="nv-cnt">0</span></button>
   <div class="ng">内容线</div>
-  <button class="nv f1" data-v="novel"><span class="ico">📚</span>小说工厂</button>
-  <button class="nv f2" data-v="media"><span class="ico">🎬</span>搬运引擎</button>
-  <button class="nv f3" data-v="goods"><span class="ico">📦</span>自动售货机</button>
-  <button class="nv f5" data-v="bookline"><span class="ico">📖</span>书单工厂</button>
-  <div class="ng">变现扩展</div>
-  <button class="nv f4" data-v="refline"><span class="ico">🔗</span>拉新流水线</button>
-  <button class="nv f4" data-v="monetize"><span class="ico">💰</span>变现中心</button>
-  <div class="ng">共享底座</div>
-  <button class="nv" data-v="skillib"><span class="ico">🧩</span>SKILL 库</button>
-  <button class="nv" data-v="tasks"><span class="ico">⏱</span>任务调度</button>
-  <button class="nv" data-v="accts"><span class="ico">🔑</span>账号 · 登录态</button>
-  <button class="nv" data-v="ledger"><span class="ico">💰</span>台账</button>
+  <button class="nv" data-v="novel"><span class="zi">书</span>小说工厂</button>
+  <button class="nv" data-v="media"><span class="zi">播</span>搬运引擎</button>
+  <button class="nv" data-v="goods"><span class="zi">货</span>自动售货机</button>
+  <button class="nv" data-v="bookline"><span class="zi">单</span>书单工厂</button>
+  <div class="ng">变 现</div>
+  <button class="nv" data-v="monetize"><span class="zi">帐</span>变现中心</button>
+  <button class="nv" data-v="refline"><span class="zi">荐</span>拉新流水线</button>
+  <button class="nv" data-v="ledger"><span class="zi">流</span>台账</button>
+  <div class="ng">底 座</div>
+  <button class="nv" data-v="skillib"><span class="zi">术</span>SKILL 库</button>
+  <button class="nv" data-v="tasks"><span class="zi">程</span>任务调度</button>
+  <button class="nv" data-v="accts"><span class="zi">钥</span>账号 · 登录态</button>
  </nav>
- <div class="ft">novel · media · goods<br>fish.py · xhs_publish.py</div>
+ <div class="ft">机器生产 · 主编把关<br>novel · media · goods</div>
 </aside>
 <div class="main">
- <div class="top"><h1 id="pt">驾驶舱</h1><div class="sp"></div>
-  <span class="pill" id="tp1"><span class="dot g"></span>planb-ui</span>
-  <span class="pill" id="tp2"><span class="dot g"></span>LLM 已配置</span>
+ <div class="top"><h1 id="pt">工作台</h1><div class="sp"></div>
+  <button class="inbox-btn" onclick="nav('review')"><span>验收台</span><span class="n zero" id="ib-cnt">0</span></button>
+  <span class="pill" id="tp1"><span class="dot g"></span>平台在线</span>
  </div>
  <div class="wrap">
 
+ <!-- ============ 工作台 ============ -->
  <section class="view on" id="v-dash">
+  <div class="card" style="margin-bottom:16px"><div class="cb" id="d-inbox">加载中…</div></div>
   <div class="kpis" id="dk"></div>
-  <div class="card"><div class="ch"><span class="t">书项目</span><span class="sp"></span><button class="btn sm pri" onclick="nav('novel')">进入小说工厂</button></div>
-   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>书</th><th>状态</th><th class="n">章节</th><th class="n">已归档</th></tr></thead><tbody id="dbooks"></tbody></table></div></div>
-  <div style="height:12px"></div>
-  <div class="card"><div class="ch"><span class="t">搬运任务</span><span class="sp"></span><button class="btn sm" onclick="nav('media')">进入搬运引擎</button></div>
-   <div class="cb" style="padding-top:6px"><div id="dtasks" class="hint">加载中…</div></div></div>
-  <div style="height:12px"></div>
-  <div class="card"><div class="ch"><span class="t">货物台账</span><span class="sp"></span><button class="btn sm" onclick="nav('ledger')">进入台账</button></div>
-   <div class="cb" style="padding-top:6px"><div id="dledger" class="hint">加载中…</div></div></div>
+  <div class="card"><div class="ch"><span class="t">书稿进度</span><span class="sp"></span><button class="btn sm" onclick="nav('novel')">进入小说工厂</button></div>
+   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>书名</th><th>所处工序</th><th class="n">章节</th><th class="n">已归档</th></tr></thead><tbody id="dbooks"></tbody></table></div></div>
+  <div style="height:14px"></div>
+  <div class="card"><div class="ch"><span class="t">搬运与在售</span><span class="sp"></span><button class="btn sm" onclick="nav('media')">搬运引擎</button><button class="btn sm" onclick="nav('goods')">售货机</button></div>
+   <div class="cb" style="padding-top:6px"><div id="dtasks" class="hint">加载中…</div><div class="hr"></div><div id="dledger" class="hint">加载中…</div></div></div>
  </section>
 
+ <!-- ============ 验收台 ============ -->
+ <section class="view" id="v-review">
+  <div class="card"><div class="ch"><span class="t">验收台</span><span class="s">机器干完活，把需要拍板的事都送到这里</span><span class="sp"></span>
+   <button class="btn sm" onclick="refreshInbox(true)"><b style="margin-right:4px">↻</b>刷新</button></div>
+   <div class="cb"><div id="rv-list"></div></div></div>
+ </section>
+
+ <!-- ============ 小说工厂 ============ -->
  <section class="view" id="v-novel">
   <div id="nv-list">
-   <div class="card"><div class="ch"><span class="t">仓库</span><span class="s">一本书 = 一个仓库</span><span class="sp"></span>
-    <button class="btn sm pri" onclick="openModal('m-create')">＋ 新建书</button><button class="btn sm" onclick="loadNList()">刷新</button></div>
+   <div class="card"><div class="ch"><span class="t">书架</span><span class="s">一本书 = 一条生产线</span><span class="sp"></span>
+    <button class="btn sm pri" onclick="openModal('m-create')">＋ 新建书</button><button class="btn sm ghost" onclick="loadNList()">刷新</button></div>
     <div class="cb"><div class="repo-grid" id="n-repos"></div></div></div>
   </div>
   <div id="nv-pane" style="display:none">
    <div class="crumbs"><a onclick="exitN()">小说工厂</a><span class="sep">›</span><b class="code" id="nc-id"></b><span class="sub" id="nc-title"></span></div>
    <div class="tabs">
-    <button class="tab on" data-t="works">工程列表</button>
+    <button class="tab on" data-t="works">书稿</button>
     <button class="tab" data-t="out">变现出口</button>
     <button class="tab" data-t="skill">SKILL 配置</button>
-    <button class="tab" data-t="conf">配置</button>
+    <button class="tab" data-t="conf">参数</button>
    </div>
    <div class="tp on" data-t="works" id="nv-works"></div>
    <div class="tp" data-t="out" id="nv-out"></div>
@@ -2369,37 +2465,37 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
       <div class="hr"></div>
       <div class="edbar" style="padding:0 0 8px;border:0;background:none"><b class="code" id="ned-file"></b><span class="hint" id="ned-badge"></span></div>
       <div class="edbox"><textarea id="ned" spellcheck="false"></textarea>
-       <div class="edbar"><button class="btn sm pri" onclick="nskillSave()">保存</button><span class="hint">占位符 {xxx} 由流水线注入，误删有警告</span><span style="flex:1"></span><span class="hint" id="ned-dirty"></span></div></div>
+       <div class="edbar"><button class="btn sm pri" onclick="nskillSave()">保存</button><span class="hint">占位符 {xxx} 由流水线自动注入，误删会有警告</span><span style="flex:1"></span><span class="hint" id="ned-dirty"></span></div></div>
      </div></div>
    </div>
    <div class="tp" data-t="conf">
-    <div class="card" style="max-width:660px"><div class="ch"><span class="t">写作参数（novel）</span></div>
+    <div class="card" style="max-width:660px"><div class="ch"><span class="t">写作参数</span><span class="s">只读速览</span></div>
      <div class="cb">
       <div class="kv" id="nconf-kv"></div><div class="hr"></div>
-      <button class="btn pri sm" onclick="saveNConf()">保存参数</button>
-      <span class="hint">完整参数（LLM / 邮箱 / IMAP）在 config.json，此处改小说核心项</span>
+      <span class="hint">完整参数（LLM / 邮箱 / IMAP）在「账号 · 登录态」版面统一管理</span>
      </div></div>
    </div>
   </div>
  </section>
 
+ <!-- ============ 搬运引擎 ============ -->
  <section class="view" id="v-media">
   <div id="mv-list">
-   <div class="card"><div class="ch"><span class="t">仓库</span><span class="s">一条搬运线 = 一个仓库</span><span class="sp"></span>
+   <div class="card"><div class="ch"><span class="t">采集仓库</span><span class="s">一个主题 = 一个仓库，喂关键词自动采集</span><span class="sp"></span>
     <button class="btn sm pri" onclick="openMNew()">＋ 新建仓库</button></div>
     <div class="cb"><div class="repo-grid" id="m-repos"></div></div></div>
   </div>
   <div id="mv-pane" style="display:none">
    <div class="crumbs"><a onclick="exitM()">搬运引擎</a><span class="sep">›</span><b class="code" id="mc-id"></b><span class="sub" id="mc-title"></span></div>
    <div class="tabs">
-    <button class="tab on" data-t="works">工程列表</button>
+    <button class="tab on" data-t="works">作品列表</button>
     <button class="tab" data-t="skill">SKILL 配置</button>
-    <button class="tab" data-t="conf">配置</button>
+    <button class="tab" data-t="conf">仓库信息</button>
    </div>
    <div class="tp on" data-t="works">
-    <div class="card"><div class="ch"><span class="t">工程</span>
-     <select id="mw-state" style="padding:4px 8px;border:1px solid var(--line2);border-radius:6px"><option value="">全部状态</option></select>
-     <span class="sp"></span><button class="btn sm pri" onclick="openCollect()">采集</button></div>
+    <div class="card"><div class="ch"><span class="t">作品</span>
+     <select id="mw-state" style="padding:4px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--card)"><option value="">全部状态</option></select>
+     <span class="sp"></span><button class="btn sm pri" onclick="openCollect()">采集一批</button></div>
      <div class="cb"><div class="wlist" id="mw-list"></div><div class="pgbar" id="mw-pg"></div></div></div>
    </div>
    <div class="tp" data-t="skill">
@@ -2413,35 +2509,35 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
      </div></div>
    </div>
    <div class="tp" data-t="conf">
-    <div class="card" style="max-width:660px"><div class="ch"><span class="t">仓库参数</span></div>
+    <div class="card" style="max-width:660px"><div class="ch"><span class="t">仓库信息</span></div>
      <div class="cb"><div class="kv" id="mconf-kv"></div><div class="hr"></div>
-      <button class="btn pri sm" onclick="saveMRepo()">保存仓库</button>
-      <button class="btn sm red" onclick="delMRepo()">删除仓库</button></div></div>
+      <button class="btn red sm" onclick="delMRepo()">删除仓库</button><span class="hint" style="margin-left:8px">仓库参数由创建时设定；换主题请新建仓库</span></div></div>
    </div>
   </div>
  </section>
 
+ <!-- ============ 自动售货机 ============ -->
  <section class="view" id="v-goods">
   <div id="gv-list">
-   <div class="card"><div class="ch"><span class="t">仓库</span><span class="s">一条货源通道 = 一个仓库</span><span class="sp"></span>
-    <button class="btn sm pri" onclick="openGNew()">＋ 新建仓库</button></div>
+   <div class="card"><div class="ch"><span class="t">货柜</span><span class="s">一类货源 = 一个货柜</span><span class="sp"></span>
+    <button class="btn sm pri" onclick="openGNew()">＋ 新建货柜</button></div>
     <div class="cb"><div class="repo-grid" id="g-repos"></div></div></div>
   </div>
   <div id="gv-pane" style="display:none">
    <div class="crumbs"><a onclick="exitG()">自动售货机</a><span class="sep">›</span><b class="code" id="gc-id"></b><span class="sub" id="gc-title"></span></div>
    <div class="tabs">
-    <button class="tab on" data-t="works">工程列表</button>
+    <button class="tab on" data-t="works">货物列表</button>
     <button class="tab" data-t="skill">SKILL 配置</button>
-    <button class="tab" data-t="conf">配置</button>
+    <button class="tab" data-t="conf">货柜信息</button>
    </div>
    <div class="tp on" data-t="works">
     <div class="card"><div class="ch"><span class="t">货物</span>
-     <select id="gw-state" style="padding:4px 8px;border:1px solid var(--line2);border-radius:6px"><option value="">全部状态</option></select>
-     <span class="sp"></span><button class="btn sm pri" onclick="openSelfgen()">✨ AI 自产</button><button class="btn sm" onclick="gAction({action:'orders-scan'})">扫订单</button></div>
+     <select id="gw-state" style="padding:4px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--card)"><option value="">全部状态</option></select>
+     <span class="sp"></span><button class="btn sm pri" onclick="openSelfgen()">✨ AI 自产一批</button><button class="btn sm" onclick="gAction({action:'orders-scan'})">扫一遍订单</button></div>
      <div class="cb"><div class="wlist" id="gw-list"></div><div class="pgbar" id="gw-pg"></div></div></div>
    </div>
    <div class="tp" data-t="skill">
-    <div class="card"><div class="ch"><span class="t">仓库 SKILL 副本</span><span class="s" id="gsk-note"></span><span class="sp"></span>
+    <div class="card"><div class="ch"><span class="t">货柜 SKILL 副本</span><span class="s" id="gsk-note"></span><span class="sp"></span>
      <button class="btn sm" onclick="gskillSync()">同步全局最新</button><button class="btn sm" onclick="gskillFollow()">恢复跟随全局</button></div>
      <div class="cb" style="padding-top:6px">
       <div id="gsk-list"></div><div class="hr"></div>
@@ -2451,174 +2547,180 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
      </div></div>
    </div>
    <div class="tp" data-t="conf">
-    <div class="card" style="max-width:660px"><div class="ch"><span class="t">仓库参数</span></div>
+    <div class="card" style="max-width:660px"><div class="ch"><span class="t">货柜信息</span></div>
      <div class="cb"><div class="kv" id="gconf-kv"></div><div class="hr"></div>
-      <button class="btn pri sm" onclick="saveGRepo()">保存仓库</button>
-      <button class="btn sm red" onclick="delGRepo()">删除仓库</button></div></div>
+      <button class="btn red sm" onclick="delGRepo()">删除货柜</button></div></div>
    </div>
   </div>
  </section>
 
+ <!-- ============ 书单工厂 ============ -->
  <section class="view" id="v-bookline">
-  <div class="card"><div class="ch"><span class="t">书单工厂</span><span class="s">选题 → 书单卡片 → 卡点视频 → 挂车佣金 30-50%</span><span class="sp"></span>
-    <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" id="bl-theme" placeholder="书单主题，如：内耗自救" style="padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--surface);width:200px"><select id="bl-n" style="padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--surface)"><option value="5">5 本</option><option value="7">7 本</option><option value="10">10 本</option></select><button class="btn sm pri" onclick="blGen()">＋ 出书单</button></span></div>
+  <div class="card"><div class="ch"><span class="t">书单工厂</span><span class="s">选题 → 书单卡片 → 卡点视频 → 挂车佣金</span><span class="sp"></span>
+    <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" id="bl-theme" placeholder="书单主题，如：内耗自救" style="padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card);width:200px"><select id="bl-n" style="padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card)"><option value="5">5 本</option><option value="7">7 本</option><option value="10">10 本</option></select><button class="btn sm pri" onclick="blGen()">＋ 出书单</button></span></div>
    <div class="cb">
-    <div class="guide"><span><b>用法</b> 右上填主题 → 出书单（自动生成图文卡片）→ 工程卡上点「出卡点视频」→ 发小红书/抖音 → 抖音发布后挂车赚佣金 30-50%</span></div>
+    <div class="guide"><span><b>怎么用</b> 填主题 → 出书单（卡片自动排好）→ 点「出卡点视频」→ 成片发抖音/小红书 → 抖音挂车，佣金 30–50%</span></div>
     <div class="kpis" id="bl-kpi"></div>
     <div class="repo-grid" id="bl-works"></div>
    </div></div>
-  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">任务日志</span><span class="sp"></span><span class="s" id="bl-run"></span></div>
-   <div class="cb"><pre class="logbox" id="bl-log" style="max-height:180px"></pre></div></div>
+  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">车间日志</span><span class="sp"></span><span class="s" id="bl-run"></span></div>
+   <div class="cb"><pre class="logstrip" id="bl-log" style="max-height:180px"></pre></div></div>
  </section>
 
+ <!-- ============ 拉新流水线 ============ -->
  <section class="view" id="v-refline">
-  <div class="card"><div class="ch"><span class="t">拉新流水线</span><span class="s">交付点位 → 带佣链接 → 联盟结算</span></div>
+  <div class="card"><div class="ch"><span class="t">拉新流水线</span><span class="s">把发货/引流链接自动换成带佣链接</span></div>
    <div class="cb">
-    <div class="guide"><span><b>用法</b> 夸克 App 加入拉新计划 → 联盟后台把你的分享链接生成带佣版 → 填进下表保存。之后所有发货/引流链接自动带佣</span></div>
+    <div class="guide"><span><b>怎么用</b> 夸克 App 加入拉新计划 → 联盟后台生成带佣链接 → 填进下表保存。之后发货、引流自动带佣，不用手动换</span></div>
     <div class="kpis" id="rl-kpi"></div>
     <div class="hr"></div>
-    <b style="font-size:13px">通道</b>
+    <b style="font:800 13px var(--serif)">通道</b>
     <div class="repo-grid" id="rl-channels" style="margin-top:8px"></div>
     <div class="hr"></div>
-    <b style="font-size:13px">带佣链接登记表</b>
-    <div class="hint" style="margin:4px 0 8px">联盟后台生成带佣链接后填入对应行，保存即生效（发货/引流自动换链）</div>
+    <b style="font:800 13px var(--serif)">带佣链接登记表</b>
+    <div class="hint" style="margin:4px 0 8px">在联盟后台生成带佣链接后，粘贴到对应行保存即生效</div>
     <div id="rl-links"></div>
     <div class="btns" style="margin-top:8px"><button class="btn sm pri" onclick="rlSave()">保存登记表</button></div>
-    <details style="margin-top:10px;font-size:12.5px;color:var(--ink2)"><summary><b>夸克拉新开通指引（一次性 10 分钟）</b></summary>
-     <div style="padding:8px 4px;line-height:1.8">1. 夸克 App → 网盘 → 分享页找「拉新/赚钱」入口，实名加入官方计划<br>2. 把三个分享码生成带佣链接<br>3. 填进上表对应行（匹配键已预置）<br>4. 之后 goods 发货/引流链接自动带佣；佣金以联盟后台为准</div></details>
+    <details style="margin-top:10px;font-size:12.5px;color:var(--ink2)"><summary><b>夸克拉新开通指引（一次性，约 10 分钟）</b></summary>
+     <div style="padding:8px 4px;line-height:1.9">1. 打开夸克 App → 网盘 → 分享页找「拉新 / 赚钱」入口，实名加入官方计划<br>2. 把分享码生成带佣链接<br>3. 粘贴到上表对应行（匹配键已预置好）<br>4. 保存后，货物发货和引流链接自动带佣；佣金以联盟后台结算为准</div></details>
    </div></div>
  </section>
 
+ <!-- ============ 变现中心 ============ -->
  <section class="view" id="v-monetize">
-  <div class="card"><div class="ch"><span class="t">变现中心</span><span class="s">数据面板 · 数据源=各流水线 store（只读，操作在对应流水线里）</span><span class="sp"></span>
+  <div class="card"><div class="ch"><span class="t">变现中心</span><span class="s">各流水线的产出与进账 · 只读汇总，操作回各内容线</span><span class="sp"></span>
    <button class="btn sm" onclick="mRefresh()">刷新</button></div>
    <div class="cb"><div class="kpis" id="mo-kpi"></div></div></div>
-  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">小说工厂 · 变现出口产出</span><span class="s">在小说书页「变现出口」tab 触发</span></div>
+  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">小说工厂 · 出口产出</span><span class="s">在书的「变现出口」页触发</span></div>
    <div class="cb"><div id="mo-novel"></div></div></div>
   <div class="card" style="margin-top:14px"><div class="ch"><span class="t">书单工厂 · 产出</span></div>
    <div class="cb"><div id="mo-book"></div></div></div>
-  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">货物流水线 · 商品台账</span><span class="s">vet → productize → pack → ads → 闲鱼上架（goods.py）</span></div>
+  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">货物流水线 · 商品台账</span><span class="s">选品 → 打包 → 审核 → 上架</span></div>
    <div class="cb"><div id="mo-goods"></div></div></div>
   <div class="card" style="margin-top:14px"><div class="ch"><span class="t">拉新流水线 · 引用统计</span></div>
    <div class="cb"><div id="mo-ref"></div></div></div>
  </section>
 
-
+ <!-- ============ SKILL 库 ============ -->
  <section class="view" id="v-skillib">
-  <div class="card"><div class="ch"><span class="t">全局 SKILL</span><span class="s">skills/ · 仓库副本优先于全局</span></div>
+  <div class="card"><div class="ch"><span class="t">全局 SKILL 库</span><span class="s">skills/ 目录 · 每条流水线的大脑 · 各线副本优先于全局</span></div>
    <div class="cb" style="padding-top:6px" id="slib"></div></div>
  </section>
 
+ <!-- ============ 任务调度 ============ -->
  <section class="view" id="v-tasks">
-  <div class="card"><div class="ch"><span class="t">搬运任务队列</span><span class="s">采集 / 改写 / 发布</span></div>
+  <div class="card"><div class="ch"><span class="t">任务队列</span><span class="s">采集 / 改写 / 发布，机器自己排队干</span></div>
    <div class="cb" style="padding-top:6px"><div id="tk-queue" class="hint">加载中…</div></div></div>
-  <div style="height:12px"></div>
-  <div class="card"><div class="ch"><span class="t">定时采集</span><span class="s">media 仓库调度</span></div>
-   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>仓库</th><th>关键词</th><th>频率</th><th>时间</th><th>条数</th></tr></thead><tbody id="tk-sched"></tbody></table></div></div>
-  <div style="height:12px"></div>
-  <div class="card"><div class="ch"><span class="t">服务器常驻</span></div>
-   <div class="cb" style="font-size:12.5px;color:var(--ink2);line-height:2">
-    <div><span class="dot g"></span> planb-goods-bot · 每 120s 扫单自动发货（systemd）</div>
-    <div><span class="dot g"></span> planb-ui · 本配置台（systemd）</div>
+  <div style="height:14px"></div>
+  <div class="card"><div class="ch"><span class="t">定时采集</span><span class="s">搬运仓库的闹钟</span></div>
+   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>仓库</th><th>关键词</th><th>频率</th><th>时间</th><th class="n">每轮条数</th></tr></thead><tbody id="tk-sched"></tbody></table></div></div>
+  <div style="height:14px"></div>
+  <div class="card"><div class="ch"><span class="t">常驻服务</span></div>
+   <div class="cb" style="font-size:12.5px;color:var(--ink2);line-height:2.1">
+    <div><span class="dot g"></span> 发货机器人 · 每 2 分钟扫一遍订单，买家付款自动发货</div>
+    <div><span class="dot g"></span> 平台配置台 · 就是你现在看的这个页面</div>
    </div></div>
  </section>
 
+ <!-- ============ 账号 ============ -->
  <section class="view" id="v-accts">
-  <div class="card"><div class="ch"><span class="t">账号与外部依赖</span><span class="s">config.json 驱动</span></div>
-   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>项</th><th>状态</th><th>说明</th></tr></thead><tbody id="ac-body"></tbody></table></div></div>
-  <div style="height:12px"></div>
-  <div class="card" style="max-width:760px"><div class="ch"><span class="t">配置编辑</span><span class="s">保存即生效（写 config.json）</span></div>
+  <div class="card"><div class="ch"><span class="t">账号与外部依赖</span><span class="s">平台用到的钥匙都在这把环上</span></div>
+   <div class="cb" style="padding-top:6px"><table class="tb"><thead><tr><th>依赖</th><th>状态</th><th>说明</th></tr></thead><tbody id="ac-body"></tbody></table></div></div>
+  <div style="height:14px"></div>
+  <div class="card" style="max-width:760px"><div class="ch"><span class="t">配置编辑</span><span class="s">保存即生效（写入 config.json）</span></div>
    <div class="cb">
-    <b style="font-size:13px">LLM 接口</b>
+    <b style="font:800 13px var(--serif)">AI 接口（LLM）</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
-     <div><label class="fl" style="margin-top:0">base_url</label><input class="fin" id="cf-lurl"></div>
-     <div><label class="fl" style="margin-top:0">model</label><input class="fin" id="cf-lmodel"></div>
+     <div><label class="fl" style="margin-top:0">接口地址 base_url</label><input class="fin" id="cf-lurl"></div>
+     <div><label class="fl" style="margin-top:0">模型 model</label><input class="fin" id="cf-lmodel"></div>
      <div><label class="fl">api_key（留空 = 不改）</label><input class="fin" id="cf-lkey" type="password" placeholder="••••"></div>
      <div><label class="fl">temperature</label><input class="fin" id="cf-ltemp"></div>
     </div>
-    <div class="hr"></div><b style="font-size:13px">审核邮箱（SMTP 推送）</b>
+    <div class="hr"></div><b style="font:800 13px var(--serif)">审核邮箱（发件 SMTP）</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
      <div><label class="fl" style="margin-top:0">smtp_host</label><input class="fin" id="cf-ehost" placeholder="smtp.qq.com"></div>
      <div><label class="fl" style="margin-top:0">smtp_port</label><input class="fin" id="cf-eport" placeholder="465"></div>
-     <div><label class="fl">user 发件邮箱</label><input class="fin" id="cf-euser"></div>
-     <div><label class="fl">auth_code 授权码</label><input class="fin" id="cf-ecode" type="password" placeholder="留空 = 不改"></div>
-     <div><label class="fl">to 收件邮箱</label><input class="fin" id="cf-eto"></div>
+     <div><label class="fl">发件邮箱</label><input class="fin" id="cf-euser"></div>
+     <div><label class="fl">授权码</label><input class="fin" id="cf-ecode" type="password" placeholder="留空 = 不改"></div>
+     <div><label class="fl">收件邮箱</label><input class="fin" id="cf-eto"></div>
     </div>
-    <div class="hr"></div><b style="font-size:13px">邮件回执（IMAP）</b>
+    <div class="hr"></div><b style="font:800 13px var(--serif)">邮件回执（收件 IMAP）</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
      <div><label class="fl" style="margin-top:0">host</label><input class="fin" id="cf-ihost" placeholder="imap.qq.com"></div>
      <div><label class="fl" style="margin-top:0">port</label><input class="fin" id="cf-iport" placeholder="993"></div>
      <div><label class="fl">user</label><input class="fin" id="cf-iuser"></div>
      <div><label class="fl">auth_code</label><input class="fin" id="cf-icode" type="password" placeholder="留空 = 不改"></div>
     </div>
-    <div class="hr"></div><b style="font-size:13px">小红书发布</b>
+    <div class="hr"></div><b style="font:800 13px var(--serif)">小红书发布方式</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
-     <div><label class="fl" style="margin-top:0">xhs.enabled</label><select class="fin" id="cf-xhs"><option value="false">false（本机发布代理，推荐）</option><option value="true">true（服务器 Playwright）</option></select></div>
+     <div><select class="fin" id="cf-xhs"><option value="false">本机发布代理（推荐）</option><option value="true">服务器 Playwright</option></select></div>
     </div>
     <p style="margin-top:16px"><button class="btn pri" onclick="saveAccts()">保存配置</button></p>
    </div></div>
  </section>
 
+ <!-- ============ 台账 ============ -->
  <section class="view" id="v-ledger">
-  <div class="card"><div class="ch"><span class="t">货物台账</span><span class="s" id="lg-sum"></span></div>
+  <div class="card"><div class="ch"><span class="t">收支台账</span><span class="s" id="lg-sum"></span></div>
    <div class="cb" style="padding-top:6px">
     <table class="tb"><thead><tr><th>时间</th><th>类型</th><th>事项</th><th class="n">金额</th></tr></thead><tbody id="lg-body"></tbody></table></div></div>
-  <div style="height:12px"></div>
-  <div class="card"><div class="ch"><span class="t">自动发货记录</span></div>
+  <div style="height:14px"></div>
+  <div class="card"><div class="ch"><span class="t">自动发货记录</span><span class="s">买家付款后机器人经手的每一单</span></div>
    <div class="cb" style="padding-top:6px"><div id="lg-deliv" class="hint">加载中…</div></div></div>
  </section>
 
  </div>
 </div>
 
-<!-- modals -->
+<!-- ============ 弹层 ============ -->
 <div class="modal" id="m-odetail"><div class="mbox" style="width:880px">
- <div class="mhead"><span class="t" id="od-title">产物详情</span><span class="tag" id="od-kind"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-odetail')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t" id="od-title">产物详情</span><span class="tag" id="od-kind"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-odetail')">✕ 关闭</button></div>
  <div class="mbody" id="od-body"></div>
 </div></div>
+
 <div class="modal" id="m-create"><div class="mbox">
- <div class="mhead"><span class="t">新建书</span><span class="tag v">全局 SKILL 将静态化副本到本书</span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-create')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">新建书</span><span class="tag v">全局 SKILL 会复制一份给本书</span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-create')">✕ 关闭</button></div>
  <div class="mbody">
   <label class="fl" style="margin-top:0">书名</label><input class="fin" id="c-title" placeholder="例：长安快递铺">
-  <label class="fl">模式</label>
+  <label class="fl">怎么开工</label>
   <div class="modes" id="c-modes">
-   <button class="modec sel" data-m="generate"><div class="mn">🤖 AI 生成</div><div class="md">给一句话创意</div></button>
-   <button class="modec" data-m="provide"><div class="mn">📋 我提供完整大纲</div><div class="md">粘贴大纲</div></button>
-   <button class="modec" data-m="optimize"><div class="mn">🩹 优化我的草稿</div><div class="md">AI 补结构续写</div></button>
+   <button class="modec sel" data-m="generate"><div class="mn">AI 生成</div><div class="md">给一句话创意就行</div></button>
+   <button class="modec" data-m="provide"><div class="mn">我提供大纲</div><div class="md">粘贴前三章大纲</div></button>
+   <button class="modec" data-m="optimize"><div class="mn">优化我的草稿</div><div class="md">AI 补设定、修节奏</div></button>
   </div>
   <label class="fl" id="c-seed-l">创意</label>
   <textarea class="fin" id="c-seed" rows="3" placeholder="一句话创意：现代快递员穿越盛唐长安…"></textarea>
   <label class="fl">每批章数</label><select class="fin" id="c-batch" style="max-width:200px"><option>3</option><option>5</option></select>
  </div>
- <div class="mfoot"><span class="info">创建后：种子 → 前三章 写→评→改 → 去AI味 → 待确认</span>
-  <button class="btn pri" onclick="submitCreate()">创建并开始生成前三章</button></div>
+ <div class="mfoot"><span class="info">创建后自动跑：设定 → 前三章（写→评→改）→ 去AI味 → 送验收台等你</span>
+  <button class="btn pri" onclick="submitCreate()">开工</button></div>
 </div></div>
 
 <div class="modal" id="m-dir"><div class="mbox">
- <div class="mhead"><span class="t">提供下批走向</span><span class="tag v" id="d-book"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-dir')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">给下一批指路</span><span class="tag v" id="d-book"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-dir')">✕ 关闭</button></div>
  <div class="mbody">
-  <pre id="d-digest" style="max-height:240px;overflow:auto;background:#fafbfd;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.7 var(--mono);white-space:pre-wrap"></pre>
-  <label class="fl">下一批剧情大体走向</label>
+  <div class="hint" style="margin-bottom:8px">前情提要（机器续写靠它，不用改）</div>
+  <pre id="d-digest" style="max-height:220px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.7 var(--mono);white-space:pre-wrap"></pre>
+  <label class="fl">下一批剧情走向（大白话，几句话就够）</label>
   <textarea class="fin" id="d-text" rows="3" placeholder="例如：林默查明真相，沈青背叛组织帮他，结尾两人在钟楼被围堵"></textarea>
   <label class="fl">本批章数（留空 = 默认）</label><input class="fin" id="d-n" style="max-width:140px">
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitDirection()">提交并生成本批</button></div>
+ <div class="mfoot"><button class="btn pri" onclick="submitDirection()">按这个走向写</button></div>
 </div></div>
 
 <div class="modal" id="m-regen"><div class="mbox">
- <div class="mhead"><span class="t">重写本章</span><span class="tag v" id="rg-tag"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-regen')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">重写本章</span><span class="tag v" id="rg-tag"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-regen')">✕ 关闭</button></div>
  <div class="mbody">
-  <label class="fl" style="margin-top:0">重写要求（大白话）</label>
+  <label class="fl" style="margin-top:0">重写要求（说人话，越具体越好）</label>
   <textarea class="fin" id="rg-text" rows="4" placeholder="例：开头接上一章结尾，打斗提前，删内心戏"></textarea>
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitRegen()">提交并重写</button></div>
+ <div class="mfoot"><button class="btn pri" onclick="submitRegen()">提交重写</button></div>
 </div></div>
 
 <div class="modal" id="m-mnew"><div class="mbox">
- <div class="mhead"><span class="t">新建采集仓库</span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-mnew')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">新建采集仓库</span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-mnew')">✕ 关闭</button></div>
  <div class="mbody">
-  <label class="fl" style="margin-top:0">仓库名</label><input class="fin" id="mn-title" placeholder="例：猫咪狗狗">
-  <label class="fl">repo_id</label><input class="fin code" id="mn-id" placeholder="r_ 自动生成">
+  <label class="fl" style="margin-top:0">仓库名（给自己看的）</label><input class="fin" id="mn-title" placeholder="例：猫咪狗狗">
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
    <div><label class="fl">来源</label><select class="fin" id="mn-src"><option>youtube</option><option>bilibili</option></select></div>
    <div><label class="fl">关键词</label><input class="fin" id="mn-kw" placeholder="cute cats and dogs"></div>
@@ -2628,63 +2730,70 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
    <div><label class="fl">调度</label><select class="fin" id="mn-sched"><option>手动</option><option>每日定时</option></select></div>
   </div>
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitMNew()">创建仓库</button></div>
+ <div class="mfoot"><span class="info">仓库建好后随时可来一批采集，定时仓库到点自己跑</span><button class="btn pri" onclick="submitMNew()">创建仓库</button></div>
 </div></div>
 
 <div class="modal" id="m-gnew"><div class="mbox">
- <div class="mhead"><span class="t">新建货物仓库</span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-gnew')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">新建货柜</span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-gnew')">✕ 关闭</button></div>
  <div class="mbody">
-  <label class="fl" style="margin-top:0">仓库名</label><input class="fin" id="gn-title" placeholder="例：考研资料">
-  <label class="fl">repo_id</label><input class="fin code" id="gn-id" placeholder="r_ 自动生成">
-  <label class="fl">通道</label>
+  <label class="fl" style="margin-top:0">货柜名（给自己看的）</label><input class="fin" id="gn-title" placeholder="例：考研资料">
+  <label class="fl">货源通道</label>
   <div class="modes" id="gn-modes">
-   <button class="modec sel" data-m="selfgen" style="border-color:var(--goods)"><div class="mn">🤖 AI 自产</div><div class="md">测试题 / 模拟卷 / 模板</div></button>
-   <button class="modec" data-m="purchase"><div class="mn">🧾 授权采购</div><div class="md">咸鱼采购登记 + 凭证</div></button>
+   <button class="modec sel" data-m="selfgen"><div class="mn">AI 自产</div><div class="md">测试题 / 模拟卷 / 模板</div></button>
+   <button class="modec" data-m="purchase"><div class="mn">授权采购</div><div class="md">闲鱼采购登记 + 凭证</div></button>
   </div>
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitGNew()">创建仓库</button></div>
+ <div class="mfoot"><span class="info">AI 自产：点「AI 自产一批」，几分钟后货就打包好等上架</span><button class="btn pri" onclick="submitGNew()">创建货柜</button></div>
 </div></div>
 
 <div class="modal" id="m-collect"><div class="mbox">
- <div class="mhead"><span class="t">采集</span><span class="tag o" id="col-repo"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-collect')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">采集一批</span><span class="tag o" id="col-repo"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-collect')">✕ 关闭</button></div>
  <div class="mbody">
   <label class="fl" style="margin-top:0">关键词（留空用仓库默认）</label><input class="fin" id="col-kw">
   <label class="fl">条数</label><select class="fin" id="col-n" style="max-width:140px"><option>1</option><option>3</option><option selected>5</option></select>
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitCollect()">开始采集</button></div>
+ <div class="mfoot"><span class="info">采集 → AI 改写重制 → 送验收台</span><button class="btn pri" onclick="submitCollect()">开始采集</button></div>
 </div></div>
 
 <div class="modal" id="m-selfgen"><div class="mbox">
- <div class="mhead"><span class="t">AI 自产一批</span><span class="tag t" id="sg-repo"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-selfgen')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t">AI 自产一批</span><span class="tag t" id="sg-repo"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-selfgen')">✕ 关闭</button></div>
  <div class="mbody">
-  <label class="fl" style="margin-top:0">主题</label><input class="fin" id="sg-topic" placeholder="例：MBTI式人格测试">
+  <label class="fl" style="margin-top:0">主题</label><input class="fin" id="sg-topic" placeholder="例：MBTI 式人格测试">
   <label class="fl">数量</label><select class="fin" id="sg-n" style="max-width:140px"><option>1</option><option selected>3</option><option>5</option></select>
  </div>
- <div class="mfoot"><button class="btn pri" onclick="submitSelfgen()">生成</button></div>
+ <div class="mfoot"><span class="info">出题 → 打包定价 → 引流笔记 → 待上架</span><button class="btn pri" onclick="submitSelfgen()">生成</button></div>
 </div></div>
 
 <div class="modal" id="m-read" style="padding:20px 16px"><div class="mbox" style="width:1100px;height:92vh;display:flex;flex-direction:column">
- <div class="mhead"><span class="t" id="rd-title"></span><span class="tag v" id="rd-stage"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-read')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t" id="rd-title"></span><span class="tag v" id="rd-stage"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-read')">✕ 关闭</button></div>
  <div style="flex:1;overflow:hidden;padding:14px 20px 20px"><div class="readwrap">
   <div class="toc" id="rd-toc"></div>
-  <div class="reader" id="rd-body"><div class="hint">← 从目录选择章节</div></div>
+  <div class="reader" id="rd-body"><div class="hint">← 从目录选一章开始读</div></div>
  </div></div>
 </div></div>
 
 <div class="modal" id="m-work"><div class="mbox">
- <div class="mhead"><span class="t" id="wk-title"></span><span id="wk-tag"></span><span class="sp"></span><button class="btn sm" onclick="closeModal('m-work')">关闭 ✕</button></div>
+ <div class="mhead"><span class="t" id="wk-title"></span><span id="wk-tag"></span><span class="sp"></span><button class="btn sm ghost" onclick="closeModal('m-work')">✕ 关闭</button></div>
  <div class="mbody" id="wk-body"></div>
  <div class="mfoot" id="wk-foot"></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
 <script>
+/* ============ 基础工具 ============ */
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const api=(u,m,b)=>fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2600)}
-function openModal(id){document.getElementById(id).classList.add('open')}
-function closeModal(id){document.getElementById(id).classList.remove('open')}
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const gv=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+function toast(t,type){const el=$('#toast');if(!el)return;el.textContent=t;el.className='toast show'+(type?' '+type:'');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2800)}
+function openModal(id){const m=document.getElementById(id);if(m)m.classList.add('open')}
+function closeModal(id){const m=document.getElementById(id);if(m)m.classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.modal.open').forEach(m=>m.classList.remove('open'))});
+$$('.modal').forEach(m=>m.addEventListener('mousedown',e=>{if(e.target===m)m.classList.remove('open')}));
+/* 列表逐项浮入 */
+function stag(box){if(!box)return;Array.from(box.children).forEach((el,i)=>{if(el.classList.contains('skel'))return;el.classList.add('rise');el.style.animationDelay=Math.min(i*26,340)+'ms'})}
+function skel(box,n){if(box)box.innerHTML=Array.from({length:n||3}).map(()=>'<div class="skel"></div>').join('')}
+/* 分页 */
 const PGS={};
 function drawPG(barSel,key,total,per,redraw){const bar=$(barSel);if(!bar)return;
  const pages=Math.max(1,Math.ceil(total/per));if((PGS[key]||1)>pages)PGS[key]=pages;PGS[key]=PGS[key]||1;
@@ -2693,13 +2802,18 @@ function drawPG(barSel,key,total,per,redraw){const bar=$(barSel);if(!bar)return;
  for(let p=1;p<=pages;p++)bar.appendChild(mk(String(p),false,()=>{PGS[key]=p;redraw()},p===PGS[key]));
  bar.appendChild(mk('›',PGS[key]===pages,()=>{PGS[key]++;redraw()}));
  const i=document.createElement('span');i.className='pginfo';i.textContent='共 '+total+' 条';bar.appendChild(i)}
-const STAGE_TXT={seed_pending:'种子待生成',seed_review:'前三章待确认',awaiting_direction:'待提供下批走向',batch_planning:'章纲规划中',writing:'写作中',deai:'去AI味',email:'推送邮件',awaiting_confirm:'本批待确认',archived:'已完结'};
+/* 状态字典：机器状态 → 人话 */
+const STAGE_TXT={seed_pending:'种子生成中',seed_review:'前三章待确认',awaiting_direction:'待提供下批走向',batch_planning:'章纲规划中',writing:'写作中',deai:'去AI味',email:'推送邮件',awaiting_confirm:'本批待确认',archived:'已完结'};
 const ACTIVE=['seed_pending','seed_review','awaiting_direction','batch_planning','writing','deai','email','awaiting_confirm'];
-const TITLES={dash:'驾驶舱',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',bookline:'书单工厂',refline:'拉新流水线',monetize:'变现中心',skillib:'SKILL 库',tasks:'任务调度',accts:'账号 · 登录态',ledger:'台账'};
+const MEDIA_TXT={collected:'已采集',ready_review:'待验收',approved:'已放行',queued:'排队发布',publishing:'发布中',ready_publish_manual:'待手动发布',published:'已发布',rejected:'已淘汰',collect_failed:'采集失败'};
+const GOODS_TXT={sourced:'已选品',vetted:'已评估',productized:'已打包',reviewed:'待上架',listed:'已上架',selling:'在售',fulfilled:'已售出',blocked:'已冻结'};
+const mTag=s=>s==='published'||s==='listed'||s==='selling'||s==='fulfilled'?'g':(s==='ready_review'||s==='reviewed'||s==='ready_publish_manual'||s==='queued'||s==='publishing')?'w':(s==='collect_failed'||s==='rejected'||s==='blocked')?'r':'';
+const mState=s=>MEDIA_TXT[s]||s, gState=s=>GOODS_TXT[s]||s;
+const TITLES={dash:'工作台',review:'验收台',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',bookline:'书单工厂',refline:'拉新流水线',monetize:'变现中心',skillib:'SKILL 库',tasks:'任务调度',accts:'账号 · 登录态',ledger:'台账'};
 function nav(v){$$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
  $$('.view').forEach(x=>x.classList.remove('on'));$('#v-'+v).classList.add('on');
- $('#pt').textContent=TITLES[v];window.scrollTo({top:0});
- if(v==='dash')loadDash();if(v==='skillib')loadSlib();if(v==='ledger')loadLedger();
+ $('#pt').textContent=TITLES[v]||v;window.scrollTo({top:0,behavior:'smooth'});
+ if(v==='dash')loadDash();if(v==='review')renderReview();if(v==='skillib')loadSlib();if(v==='ledger')loadLedger();
  if(v==='tasks')loadTasks();if(v==='accts')loadAccts();
  if(v==='bookline')loadBookline();if(v==='refline')loadRefline();
  if(v==='monetize')loadMonetize()}
@@ -2708,53 +2822,87 @@ $$('.tabs').forEach(tb=>tb.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
  const box=tb.parentElement;box.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
  box.querySelectorAll('.tp').forEach(p=>p.classList.toggle('on',p.dataset.t===t.dataset.t));t.classList.add('on')}));
 
-/* ============ 变现扩展（书单工厂/拉新流水线/变现数据面板 + 小说出口） ============ */
-let MST=null,mTimer=null,NOV={chan:null,art:null};
-function gv(id){const e=document.getElementById(id);return e?e.value.trim():''}
+/* ============ 验收台：全平台待办聚合 ============ */
+let _INBOX={t:0,items:[]};
+async function refreshInbox(force){
+ const now=Date.now();
+ if(!force&&now-_INBOX.t<8000)return _INBOX.items;
+ const [b,m,g]=await Promise.all([
+  api('/api/books').catch(()=>({books:[]})),
+  api('/api/media/list?state=ready_review').catch(()=>({works:[]})),
+  api('/api/goods/list?state=reviewed').catch(()=>({works:[]}))]);
+ const items=[];
+ (b.books||[]).forEach(x=>{
+  if(x.stage==='seed_review')items.push({line:'novel',title:x.title,sub:'前三章写好了，等主编过目',go:()=>enterN(x.book_id)});
+  else if(x.stage==='awaiting_confirm')items.push({line:'novel',title:x.title,sub:'本批章节待确认归档',go:()=>enterN(x.book_id)});
+  else if(x.stage==='awaiting_direction')items.push({line:'novel',title:x.title,sub:'下一批剧情等你指路',go:()=>enterN(x.book_id)});});
+ (m.works||[]).slice(0,30).forEach(w=>items.push({line:'media',title:w.title||w.work_id,sub:'搬运改写完，待验收放行',go:async()=>{nav('media');await enterM(w.repo_id);const s=$('#mw-state');if(s)s.value='ready_review';loadMWorks()}}));
+ (g.works||[]).slice(0,30).forEach(w=>items.push({line:'goods',title:w.title||w.topic||w.id,sub:'货已打包定价，待确认上架',go:async()=>{nav('goods');await enterG(w.repo_id);const s=$('#gw-state');if(s)s.value='reviewed';loadGWorks()}}));
+ _INBOX={t:now,items};updateBadges(items.length);
+ return items}
+function updateBadges(n){['nv-cnt','ib-cnt'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=n>99?'99+':n;el.classList.toggle('zero',!n)}})}
+async function renderReview(){
+ const box=$('#rv-list');skel(box,3);
+ const items=await refreshInbox(true);
+ if(!items.length){box.innerHTML='<div class="empty"><span class="big">现在没有等你拍板的事</span>机器都在安静干活。去各内容线转转，有产出会自动送到这里。</div>';return}
+ box.innerHTML='<div style="display:flex;flex-direction:column;gap:10px">'+items.map((it,i)=>
+  '<div class="rv-item rise" style="animation-delay:'+Math.min(i*26,340)+'ms" data-i="'+i+'">'+
+  '<div class="rv-zi '+it.line+'">'+(it.line==='novel'?'书':it.line==='media'?'播':'货')+'</div>'+
+  '<div style="min-width:0;flex:1"><div class="tt">'+esc(it.title)+'</div><div class="ss">'+esc(it.sub)+'</div></div>'+
+  '<span class="tag '+(it.line==='novel'?'v':it.line==='media'?'o':'t')+'">'+(it.line==='novel'?'小说工厂':it.line==='media'?'搬运引擎':'自动售货机')+'</span>'+
+  '<button class="btn sm pri">去处理</button></div>').join('')+'</div>';
+ Array.from(box.querySelectorAll('.rv-item')).forEach(el=>el.onclick=()=>items[+el.dataset.i].go())}
+async function dashInbox(){
+ const box=$('#d-inbox');if(!box)return;
+ const items=await refreshInbox(false);
+ if(!items.length){box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><span style="font:700 15px var(--serif);color:var(--ok)">✓ 清爽</span><span class="hint" style="flex:1">没有等你拍板的事，机器都在安静干活</span><button class="btn sm ghost" onclick="refreshInbox(true).then(()=>dashInbox())">刷新</button></div>';return}
+ box.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+
+  '<span class="rv-zi novel" style="width:34px;height:34px;font-size:14px">审</span>'+
+  '<div style="flex:1;min-width:200px"><div style="font:800 14.5px var(--serif)">主编，有 '+items.length+' 件事等你拍板</div>'+
+  '<div class="hint" style="margin-top:2px">'+esc(items[0].title)+' 等 '+items.length+' 项</div></div>'+
+  '<button class="seal-btn" onclick="nav(\'review\')">去验收</button></div>'}
+
+/* ============ 变现扩展（书单 / 拉新 / 数据面板 + 小说出口） ============ */
+let MST=null,mTimer=null;
 async function mStatus(){MST=await api('/api/monetize/status').catch(()=>null);return MST}
 async function mTickLog(runEl,logEl){
  if(mTimer)clearInterval(mTimer);
  mTimer=setInterval(async()=>{
   const r=await api('/api/monetize/log').catch(()=>null);
   if(!r)return;
-  const e1=document.getElementById(runEl);if(e1)e1.textContent=r.running?'⏳ 任务运行中…':'空闲';
+  const e1=document.getElementById(runEl);if(e1)e1.textContent=r.running?'⏳ 机器正在干活…':'空闲';
   const e2=document.getElementById(logEl);if(e2)e2.textContent=(r.log||[]).join('\n');
   if(!r.running){clearInterval(mTimer);mTimer=null;mStatus().then(()=>mRenderAll())}
- },3000);
-}
+ },3000)}
 function mRenderAll(){if(!MST)return;
- const inB=document.getElementById('bl-kpi'),inR=document.getElementById('rl-kpi');
- const inM=document.getElementById('mo-kpi');
  const D=MST.dash||{},R=MST.referral||{},W=MST.works||{};
- if(inB)inB.innerHTML=[['种子书池',D.seed_n||0,'本'],['书单工程',(W.booklist||[]).length,'单'],['成片',(W.booklist||[]).filter(x=>x.video).length,'支']]
-  .map(k=>kpi(k)).join('');
- if(inR)inR.innerHTML=[['带佣包装',R.wrapped||0,'次'],['透传未包装',R.passthrough||0,'次'],['已配置通道',(R.links||[]).filter(x=>x.coded).length+' / '+(R.links||[]).length,'']]
-  .map(k=>kpi(k)).join('');
- if(inM)inM.innerHTML=[['销售收入','¥'+(D.sales_sum||0),''],['销售笔数',D.sales_n||0,'单'],['在售链接',D.listed_n||0,'个'],['带佣包装',R.wrapped||0,'次'],['分发工程',(W.channels||[]).length,''],['成片',(W.narrative||[]).filter(x=>x.video).length,'支'],['图文产出',(W.articles||[]).length,'工程']]
-  .map(k=>kpi(k)).join('');
+ const inB=document.getElementById('bl-kpi'),inR=document.getElementById('rl-kpi'),inM=document.getElementById('mo-kpi');
+ if(inB)inB.innerHTML=[['种子书池',D.seed_n||0,'本'],['书单工程',(W.booklist||[]).length,'单'],['成片',(W.booklist||[]).filter(x=>x.video).length,'支']].map(k=>kpi(k)).join('');
+ if(inR)inR.innerHTML=[['带佣包装',R.wrapped||0,'次'],['透传未包装',R.passthrough||0,'次'],['已配置通道',(R.links||[]).filter(x=>x.coded).length+' / '+(R.links||[]).length,'']].map(k=>kpi(k)).join('');
+ if(inM)inM.innerHTML=[['销售收入','¥'+(D.sales_sum||0),''],['销售笔数',D.sales_n||0,'单'],['在售链接',D.listed_n||0,'个'],['带佣包装',R.wrapped||0,'次'],['分发工程',(W.channels||[]).length,''],['成片',(W.narrative||[]).filter(x=>x.video).length,'支'],['图文产出',(W.articles||[]).length,'工程']].map(k=>kpi(k)).join('');
  const bl=document.getElementById('bl-works');
- if(bl)bl.innerHTML=(W.booklist||[]).map(w=>'<div class="mrepo-card" style="cursor:pointer" onclick="openOD(\'booklist\',\''+esc(w.id)+'\')"><h4>'+esc(w.title)+'</h4>'+
+ if(bl){bl.innerHTML=(W.booklist||[]).map(w=>'<div class="mrepo-card"><h4>'+esc(w.title)+'</h4>'+
   '<div class="hint" style="margin:4px 0 8px">'+w.books+' 本 · '+w.cards+' 卡 · '+(w.video?'<span class="tag v">视频已出</span>':'<span class="tag">无视频</span>')+'</div>'+
-  '<img src="/api/monetize/file?m=booklist&id='+esc(w.id)+'&sub=cards&f=00_cover.png" style="width:100%;border-radius:8px" onerror="this.style.display=\'none\'">'+
+  '<img src="/api/monetize/file?m=booklist&id='+esc(w.id)+'&sub=cards&f=00_cover.png" style="width:100%;border-radius:8px;border:1px solid var(--line)" onerror="this.style.display=\'none\'">'+
   '<div style="margin-top:8px;display:flex;gap:6px">'+
   (w.cards&&!w.video?'<button class="btn sm pri" onclick="mAction(\'booklist\',\'video\',{bid:\''+esc(w.id)+'\'})">出卡点视频</button>':'')+
   (w.video?'<a class="btn sm" href="/api/monetize/file?m=booklist&id='+esc(w.id)+'&sub=&f=video.mp4" target="_blank">下载视频</a>':'')+
-  '</div></div>').join('')||'<div class="empty">暂无书单 · 点右上「出新书单」</div>';
+  '<button class="btn sm ghost" onclick="openOD(\'booklist\',\''+esc(w.id)+'\')">看详情</button></div></div>').join('')||'<div class="empty"><span class="big">还没有书单</span>右上填个主题（如「内耗自救」），点「出书单」试试</div>';stag(bl)}
  const rl=document.getElementById('rl-channels');
  if(rl)rl.innerHTML=[
-  ['夸克拉新',(R.links||[]).filter(x=>x.coded).length>0?'已接入':'未开通',(R.links||[]).filter(x=>x.coded).length>0?'v':''],
+  ['夸克拉新',(R.links||[]).filter(x=>x.coded).length>0?'已接入':'未开通',(R.links||[]).filter(x=>x.coded).length>0?'v':'r'],
   ['UC 拉新','预留通道位',''],['百度网盘拉新',(R.baidu_fallback||((R.links||[]).some(x=>x.match.indexOf('baidu')>=0&&x.coded)))?'已接入':'未开通','']]
   .map(c=>'<div class="mrepo-card"><h4>'+c[0]+'</h4><div class="hint" style="margin:4px 0 6px">通道状态</div><span class="tag '+(c[2]||'r')+'">'+c[1]+'</span></div>').join('');
  const rlt=document.getElementById('rl-links');
  if(rlt)rlt.innerHTML='<table class="tb"><thead><tr><th>匹配（发货/引流链接特征）</th><th>带佣链接</th></tr></thead><tbody>'+
-  ((R.links||[]).map((l,i)=>'<tr><td class="mono" style="max-width:260px;word-break:break-all">'+esc(l.match)+'</td>'+
-   '<td><input style="width:100%;padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--surface)" id="rl-c-'+i+'" style="width:100%" placeholder="联盟生成的带佣链接" value="'+esc(l.coded_url||'')+'"></td></tr>').join('')||'<tr><td colspan="2" class="hint">无登记</td></tr>')+'</tbody></table>';
+  ((R.links||[]).map((l,i)=>'<tr><td class="mono code" style="max-width:260px;word-break:break-all">'+esc(l.match)+'</td>'+
+   '<td><input style="width:100%;padding:7px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card)" id="rl-c-'+i+'" placeholder="联盟生成的带佣链接" value="'+esc(l.coded_url||'')+'"></td></tr>').join('')||'<tr><td colspan="2" class="hint">无登记</td></tr>')+'</tbody></table>';
  window._rlLinks=R.links||[];
  const mo1=document.getElementById('mo-novel');
  if(mo1)mo1.innerHTML='<table class="tb"><thead><tr><th>渠道分发</th><th>已适配</th></tr></thead><tbody>'+
-  ((W.channels||[]).map(w=>'<tr><td>'+esc(w.title)+' <span class="code">'+esc(w.id)+'</span></td><td>'+(w.channels||[]).join(' · ')+'</td></tr>').join('')||'<tr><td colspan="2" class="hint">暂无</td></tr>')+
+  ((W.channels||[]).map(w=>'<tr><td>'+esc(w.title)+' <span class="code hint">'+esc(w.id)+'</span></td><td>'+(w.channels||[]).join(' · ')+'</td></tr>').join('')||'<tr><td colspan="2" class="hint">暂无 · 在书的「变现出口」页发起渠道改写</td></tr>')+
   '</tbody></table><div class="hr"></div><table class="tb"><thead><tr><th>图文工程</th><th>选题</th><th>成文</th></tr></thead><tbody>'+
-  ((W.articles||[]).map(w=>'<tr><td>'+esc(w.title)+' <span class="code">'+(w.source?('《'+esc(w.source)+'》衍生'):'选题池')+'</span></td><td class="n mono">'+w.topics+'</td><td>'+(w.pieces||[]).map(p=>'<span class="tag">'+esc(p)+'</span>').join(' ')+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">暂无</td></tr>')+
+  ((W.articles||[]).map(w=>'<tr><td>'+esc(w.title)+' <span class="code hint">'+(w.source?('《'+esc(w.source)+'》衍生'):'选题池')+'</span></td><td class="n mono">'+w.topics+'</td><td>'+(w.pieces||[]).map(p=>'<span class="tag">'+esc(p)+'</span>').join(' ')+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">暂无</td></tr>')+
   '</tbody></table><div class="hr"></div><table class="tb"><thead><tr><th>叙事视频</th><th class="n">镜头</th><th>成片</th></tr></thead><tbody>'+
   ((W.narrative||[]).map(w=>'<tr><td>'+esc(w.title)+'</td><td class="n mono">'+w.shots+'</td><td>'+(w.video?'<a class="tag v" href="/api/monetize/file?m=narrative&id='+esc(w.id)+'&sub=&f=video.mp4" target="_blank">mp4</a>':'<span class="tag">未渲染</span>')+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">暂无</td></tr>')+
   '</tbody></table>';
@@ -2763,47 +2911,45 @@ function mRenderAll(){if(!MST)return;
  if(mo2)mo2.innerHTML=blRows?'<table class="tb"><tbody>'+blRows+'</tbody></table>':'<div class="hint">暂无书单工程</div>';
  const moG=document.getElementById('mo-goods');
  if(moG)moG.innerHTML='<table class="tb"><thead><tr><th>货物</th><th class="n">类型</th><th class="n">价</th><th>状态</th><th class="n">闲鱼在售</th></tr></thead><tbody>'+
-  ((D.goods||[]).map(g=>'<tr><td><b>'+esc(g.title)+'</b> <span class="code">'+esc(g.gid)+'</span></td><td class="n">'+esc(g.type||'')+'</td><td class="n mono">'+esc(String(g.price||'—'))+'</td><td><span class="tag '+(g.listed?'v':'')+'">'+esc(g.state||'')+'</span></td><td class="n mono">'+(g.listed?g.listings+' 个':'—')+'</td></tr>').join('')||'<tr><td colspan="5" class="hint">暂无货物 · 从 goods.py selfgen 开始</td></tr>')+
-  '</tbody></table>';
-}
+  ((D.goods||[]).map(g=>'<tr><td><b>'+esc(g.title)+'</b> <span class="code hint">'+esc(g.gid)+'</span></td><td class="n">'+esc(g.type||'')+'</td><td class="n mono">'+esc(String(g.price||'—'))+'</td><td><span class="tag '+(g.listed?'g':'')+'">'+esc(g.state||'')+'</span></td><td class="n mono">'+(g.listed?g.listings+' 个':'—')+'</td></tr>').join('')||'<tr><td colspan="5" class="hint">暂无货物 · 去自动售货机「AI 自产一批」</td></tr>')+
+  '</tbody></table>'}
 function renderNOutList(id,chs,nars,arts){
  const rows=[];
- (chs||[]).forEach(w=>rows.push('<div class="skl" style="cursor:pointer" onclick="openOD(\'channels\',\''+esc(w.id)+'\')"><span class="fn">📄 渠道改写</span><span class="fu">《'+esc(w.title)+'》已适配：'+(w.channels||[]).join(' · ')+'</span><span class="sp"></span><span class="tag v">就绪</span></div>'));
- (nars||[]).forEach(w=>rows.push('<div class="skl" style="cursor:pointer" onclick="openOD(\'narrative\',\''+esc(w.id)+'\')"><span class="fn">🎬 叙事视频</span><span class="fu">'+esc(w.title)+' · '+w.shots+'镜头</span><span class="sp"></span>'+
-  (w.video?'<a class="btn sm" href="/api/monetize/file?m=narrative&id='+esc(w.id)+'&sub=&f=video.mp4" target="_blank">下载成片</a> <a class="btn sm" onclick="mAction2(\'narrative\',\'note\',{nid:\''+esc(w.id)+'\'})">出发布文案</a>':'<button class="btn sm pri" onclick="mAction2(\'narrative\',\'render\',{nid:\''+esc(w.id)+'\'})">渲染成片</button>')+'</div>'));
- (arts||[]).forEach(w=>rows.push('<div class="skl" style="cursor:pointer" onclick="openOD(\'articles\',\''+esc(w.id)+'\')"><span class="fn">✍️ 图文</span><span class="fu">'+esc(w.title)+' · 已出：'+(w.pieces||[]).join('/')+(w.images?(' · 配图'+w.images+'张'):'')+'</span><span class="sp"></span><span class="tag v">看详情</span></div>'));
- $('#no-outs').innerHTML=rows.join('')||'<div class="hint">本书还没有产出——点上面任意一张卡的按钮，几分钟后回来刷新</div>'}
+ const row=(main,hint,actions,odm,odid)=>'<div class="outrow" onclick="openOD(\''+odm+'\',\''+esc(odid)+'\')"><span class="om">'+main+'</span><span class="hint" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+hint+'</span><span style="flex:1"></span>'+actions+'</div>';
+ (chs||[]).forEach(w=>rows.push(row('渠道改写','《'+esc(w.title)+'》已适配：'+(w.channels||[]).join(' · '),'<span class="tag v">就绪</span>','channels',w.id)));
+ (nars||[]).forEach(w=>rows.push(row('叙事视频',esc(w.title)+' · '+w.shots+'镜头',
+  (w.video?'<a class="btn sm" href="/api/monetize/file?m=narrative&id='+esc(w.id)+'&sub=&f=video.mp4" target="_blank" onclick="event.stopPropagation()">下载成片</a> <button class="btn sm" onclick="event.stopPropagation();mAction2(\'narrative\',\'note\',{nid:\''+esc(w.id)+'\'})">出发布文案</button>':'<button class="btn sm pri" onclick="event.stopPropagation();mAction2(\'narrative\',\'render\',{nid:\''+esc(w.id)+'\'})">渲染成片</button>'),'narrative',w.id)));
+ (arts||[]).forEach(w=>rows.push(row('图文',esc(w.title)+' · 已出：'+(w.pieces||[]).join('/')+(w.images?(' · 配图'+w.images+'张'):''),'<span class="tag v">看详情</span>','articles',w.id)));
+ const el=$('#no-outs');el.innerHTML=rows.join('')||'<div class="hint" style="padding:10px 6px">本书还没有出口产出——点上面任意一张卡的按钮，几分钟后回来刷新</div>'}
 async function mAction2(module,cmd,extra){
  const r=await api('/api/monetize/action','POST',Object.assign({module,cmd},extra||{})).catch(e=>({error:String(e)}));
- toast(r.msg||r.error);
+ toast(r.msg||r.error,r.ok?'ok':'err');
  const lg=document.getElementById('no-log');if(lg)lg.style.display='';
  mTickLog('no-run','no-log')}
 async function openOD(m,id){
  const d=await api('/api/monetize/work?m='+encodeURIComponent(m)+'&id='+encodeURIComponent(id)).catch(e=>null);
- if(!d||d.error){toast(d?d.error:'读取失败');return}
+ if(!d||d.error){toast(d?d.error:'读取失败','err');return}
  openModal('m-odetail');
  let h='';
  if(m==='channels'){
   document.getElementById('od-title').textContent='渠道分发 · '+(d.plan&&d.plan.title||id);
   document.getElementById('od-kind').textContent=(d.channels||[]).length+' 个改写版';
-  h+='<div class="guide"><span>这是同一本书的多个平台子版本（A-1/A-2…），每版可单独投稿</span></div>';
+  h+='<div class="guide"><span>同一本书的多个平台子版本（A-1 / A-2…），每版可单独投稿</span></div>';
   const ctexts=await Promise.all((d.channels||[]).map(c=>odText('channels',id,c.file)));
   (d.channels||[]).forEach((c,i)=>{h+='<div class="stepc"><h5><span class="num">'+esc(c.channel)+'</span>'+esc(c.title||'未命名')+' · '+c.chars+'字</h5>'+
-   '<div class="prose" style="font-size:14px;line-height:1.9;max-height:340px;overflow-y:auto;background:#fbfcfe;border:1px solid var(--line);border-radius:8px;padding:14px 18px">'+
+   '<div class="prose" style="font-size:14px;line-height:1.95;max-height:340px;overflow-y:auto;background:#fbf8ef;border:1px solid var(--line);border-radius:8px;padding:14px 18px">'+
    esc(ctexts[i]||'')+'</div></div>'});
-  if(d.checklist)h+='<div class="stepc"><h5>投稿清单</h5><pre class="logstrip" style="display:block">'+esc(d.checklist)+'</pre></div>';
- }
+  if(d.checklist)h+='<div class="stepc"><h5>投稿清单</h5><pre class="logstrip" style="display:block">'+esc(d.checklist)+'</pre></div>'}
  if(m==='narrative'){
   document.getElementById('od-title').textContent='叙事视频 · '+(d.title||id);
   document.getElementById('od-kind').textContent=(d.shots||[]).length+' 镜头'+(d.has_video?' · 成片已出':'');
   if(d.has_video)h+='<video controls style="width:100%;border-radius:10px;background:#000" src="/api/monetize/file?m=narrative&id='+encodeURIComponent(id)+'&sub=&f=video.mp4"></video>';
-  else h+='<div class="guide"><span>成片未渲染——去「小说书页 · 变现出口」点渲染按钮</span></div>';
-  if(d.remote&&d.remote.video)h+='<div class="btns" style="justify-content:center;margin-top:6px"><a class="btn sm" href="'+esc(d.remote.video)+'" target="_blank">🔗 OSS 成片外链</a></div>';
+  else h+='<div class="guide"><span>成片还没渲染——去书的「变现出口」页点渲染按钮</span></div>';
+  if(d.remote&&d.remote.video)h+='<div class="btns" style="justify-content:center;margin-top:6px"><a class="btn sm" href="'+esc(d.remote.video)+'" target="_blank">🔗 成片外链</a></div>';
   h+='<table class="tb"><thead><tr><th class="n">镜</th><th>画面</th><th>字幕</th></tr></thead><tbody>'+
    (d.shots||[]).map(s=>'<tr><td class="n mono">'+s.no+'</td><td>'+esc(s.desc||'')+'</td><td>'+esc(s.sub||'')+'</td></tr>').join('')+'</tbody></table>';
   const nt=d.note||{};
-  if(nt.title)h+='<div class="stepc"><h5>发布文案</h5><div class="kv"><span class="k">小红书</span><span>'+esc(nt.title||'')+'</span><span class="k">抖音</span><span>'+esc(nt.dy_title||'')+'</span></div><pre class="logstrip" style="display:block">'+esc(nt.body||'')+'</pre></div>';
- }
+  if(nt.title)h+='<div class="stepc"><h5>发布文案</h5><div class="kv"><span class="k">小红书</span><span>'+esc(nt.title||'')+'</span><span class="k">抖音</span><span>'+esc(nt.dy_title||'')+'</span></div><pre class="logstrip" style="display:block">'+esc(nt.body||'')+'</pre></div>'}
  if(m==='articles'){
   document.getElementById('od-title').textContent='图文 · '+(d.positioning||id);
   document.getElementById('od-kind').textContent=((d.source)?'《'+esc(d.source)+'》衍生 · ':'选题池 · ')+(d.pieces||[]).length+' 篇';
@@ -2814,23 +2960,22 @@ async function openOD(m,id){
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin:0 0 10px">'+
     (pl.panels||[]).map((p,i)=>{const f=(i+1<10?'0':'')+(i+1)+'.png';
      return '<figure style="margin:0"><img src="/api/monetize/file?m=articles&id='+encodeURIComponent(id)+'&sub=images&f='+f+'" style="width:100%;border-radius:8px;border:1px solid var(--line)" onerror="this.parentNode.style.display=\'none\'">'+
-     '<figcaption class="hint" style="text-align:center;padding:4px 0">'+esc(p.caption||('第'+(i+1)+'格'))+'</figcaption></figure>'}).join('')+'</div>';
-  }else if((d.images||[]).length)h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:0 0 10px">'+
+     '<figcaption class="hint" style="text-align:center;padding:4px 0">'+esc(p.caption||('第'+(i+1)+'格'))+'</figcaption></figure>'}).join('')+'</div>'}
+  else if((d.images||[]).length)h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:0 0 10px">'+
    (d.images||[]).map(f=>'<img src="/api/monetize/file?m=articles&id='+encodeURIComponent(id)+'&sub=images&f='+encodeURIComponent(f)+'" style="width:100%;border-radius:8px;border:1px solid var(--line)">').join('')+'</div>';
-  if(d.remote&&d.remote.panels&&(d.remote.panels||[]).length)h+='<div class="hint" style="margin:0 0 8px">OSS 外链：'+(d.remote.panels||[]).map((u,i)=>'<a href="'+esc(u)+'" target="_blank" style="margin-right:8px">格'+(i+1)+'</a>').join('')+'</div>';
+  if(d.remote&&d.remote.panels&&(d.remote.panels||[]).length)h+='<div class="hint" style="margin:0 0 8px">外链：'+(d.remote.panels||[]).map((u,i)=>'<a href="'+esc(u)+'" target="_blank" style="margin-right:8px">格'+(i+1)+'</a>').join('')+'</div>';
   (d.pieces||[]).forEach((p,i)=>{h+='<div class="stepc"><h5><span class="num">'+esc(p.platform)+'</span>'+esc(p.title)+' · '+p.chars+'字</h5>'+
-   '<div class="prose" style="font-size:14px;line-height:1.9;max-height:340px;overflow-y:auto;background:#fbfcfe;border:1px solid var(--line);border-radius:8px;padding:14px 18px">'+
+   '<div class="prose" style="font-size:14px;line-height:1.95;max-height:340px;overflow-y:auto;background:#fbf8ef;border:1px solid var(--line);border-radius:8px;padding:14px 18px">'+
    esc(ptexts[i]||'')+'</div></div>'});
   if(d.pubcard)h+='<div class="stepc"><h5>发布卡（复制粘贴用）</h5><pre class="logstrip" style="display:block">'+esc(d.pubcard)+'</pre></div>';
   h+='<div class="btns" style="justify-content:center;margin-top:6px">'+
-   '<button class="btn sm" onclick="mAction2(\'articles\',\'imggen\',{aid:\''+esc(id)+'\'})">🎨 重出配图</button>'+
-   '<button class="btn sm" onclick="var r=document.getElementById(\'od-rw-row\');if(r)r.style.display=\'grid\'">✍️ 改写一版</button>'+
-   '<button class="btn sm pri" onclick="mAction2(\'articles\',\'video\',{aid:\''+esc(id)+'\',scenes:6})">🎬 视频化本篇</button></div>'+
+   '<button class="btn sm" onclick="mAction2(\'articles\',\'imggen\',{aid:\''+esc(id)+'\'})">重出配图</button>'+
+   '<button class="btn sm" onclick="var r=document.getElementById(\'od-rw-row\');if(r)r.style.display=\'grid\'">改写一版</button>'+
+   '<button class="btn sm pri" onclick="mAction2(\'articles\',\'video\',{aid:\''+esc(id)+'\',scenes:6})">视频化本篇</button></div>'+
    '<div class="rowform" id="od-rw-row" style="display:none;margin-top:8px">'+
    '<span class="rl">改写要求</span><span class="act">'+
    '<input type="text" id="od-rw" placeholder="例：开头更抓人，加一个真实感案例，结尾引评论" style="padding:8px 11px;border:1px solid var(--line2);border-radius:8px;font-size:13px;width:100%">'+
-   '<button class="btn sm pri" onclick="if(!gv(\'od-rw\')){toast(\'先填改写要求\');return}mAction2(\'articles\',\'rewrite\',{aid:\''+esc(id)+'\',instruction:gv(\'od-rw\')})">提交改写</button></span></div>';
- }
+   '<button class="btn sm pri" onclick="if(!gv(\'od-rw\')){toast(\'先填改写要求\',\'err\');return}mAction2(\'articles\',\'rewrite\',{aid:\''+esc(id)+'\',instruction:gv(\'od-rw\')})">提交改写</button></span></div>'}
  if(m==='booklist'){
   const n=d.note||{};
   document.getElementById('od-title').textContent='书单 · '+(n.title||id);
@@ -2842,63 +2987,69 @@ async function openOD(m,id){
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0">'+
    (d.cards||[]).map(c=>'<img src="/api/monetize/file?m=booklist&id='+encodeURIComponent(id)+'&sub=cards&f='+encodeURIComponent(c)+'" style="width:100%;border-radius:8px;border:1px solid var(--line)">').join('')+'</div>';
   h+='<div class="stepc"><h5>发布文案</h5><b>'+esc(n.title||'')+'</b><pre class="logstrip" style="display:block">'+esc(n.body||'')+'</pre>'+
-   '<div class="hint">tags：'+esc((n.tags||[]).join(' '))+'</div></div>';
+   '<div class="hint">标签：'+esc((n.tags||[]).join(' '))+'</div></div>';
   h+='<table class="tb"><thead><tr><th>书</th><th>推荐语</th></tr></thead><tbody>'+
-   (n.books||[]).map(b=>'<tr><td><b>《'+esc(b.t)+'》</b><span class="hint">'+esc(b.a||'')+'</span></td><td>'+esc(b.rec||'')+'</td></tr>').join('')+'</tbody></table>';
- }
+   (n.books||[]).map(b=>'<tr><td><b>《'+esc(b.t)+'》</b><span class="hint">'+esc(b.a||'')+'</span></td><td>'+esc(b.rec||'')+'</td></tr>').join('')+'</tbody></table>'}
  document.getElementById('od-body').innerHTML=h}
 async function odText(m,id,sub){
  const r=await api('/api/monetize/file?m='+encodeURIComponent(m)+'&id='+encodeURIComponent(id)+
   '&sub='+encodeURIComponent((sub||'').split('/')[0]||'')+'&f='+encodeURIComponent((sub||'').split('/').pop()||'')).catch(()=>null);
  return (r&&r.text)||'（文件读取失败）'}
-function kpi(k){return '<div class="card kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>'}
+function kpi(k){return '<div class="card kpi lift"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>'}
 async function loadMonetize(){await mStatus();mRenderAll()}
+function mRefresh(){toast('刷新中…');loadMonetize()}
 async function loadBookline(){await mStatus();mRenderAll();mTickLog('bl-run','bl-log')}
 async function loadRefline(){await mStatus();mRenderAll()}
-async function blGen(){const t=gv('bl-theme');if(!t){toast('先填书单主题（如：内耗自救）');return}
+async function blGen(){const t=gv('bl-theme');if(!t){toast('先填个主题，如：内耗自救','err');return}
  const r=await api('/api/monetize/action','POST',{module:'booklist',cmd:'gen',theme:t,n:gv('bl-n')||'5'}).catch(e=>({error:String(e)}));
- toast(r.msg||r.error);mTickLog('bl-run','bl-log')}
+ toast(r.msg||r.error,r.ok?'ok':'err');mTickLog('bl-run','bl-log')}
 async function rlSave(){const links={};
  (window._rlLinks||[]).forEach((l,i)=>{const v=document.getElementById('rl-c-'+i);if(v&&v.value.trim())links[l.match]=v.value.trim()});
  const r=await api('/api/monetize/referral-save','POST',{links}).catch(e=>({error:String(e)}));
- toast(r.msg||r.error);loadRefline()}
+ toast(r.msg||r.error,r.ok?'ok':'err');loadRefline()}
 async function mAction(module,cmd,extra){
  const r=await api('/api/monetize/action','POST',Object.assign({module,cmd},extra||{})).catch(e=>({error:String(e)}));
- toast(r.msg||r.error);mTickLog('bl-run','bl-log')}
+ toast(r.msg||r.error,r.ok?'ok':'err');mTickLog('bl-run','bl-log')}
 async function nExport(kind,cmd,extra){
  const r=await api('/api/monetize/action-novel','POST',Object.assign({book_id:NB.cur,target:kind,cmd:cmd||''},extra||{})).catch(e=>({error:String(e)}));
- toast(r.msg||r.error);
- if(r.file)toast('书稿导出：'+r.file);
+ toast(r.msg||r.error,r.ok?'ok':'err');
+ if(r.file)toast('书稿已导出：'+r.file);
  const lg=document.getElementById('no-log');if(lg)lg.style.display='';
  mTickLog('no-run','no-log')}
 
-/* ============ 驾驶舱 ============ */
+/* ============ 工作台 ============ */
 async function loadDash(){
- const [books,mt,lg]=await Promise.all([api('/api/books').catch(()=>({books:[]})),api('/api/media/tasks').catch(()=>({})),api('/api/goods/ledger').catch(()=>({}))]);
+ dashInbox();
+ const [books,mt,lg,ms]=await Promise.all([api('/api/books').catch(()=>({books:[]})),api('/api/media/tasks').catch(()=>({})),api('/api/goods/ledger').catch(()=>({})),api('/api/monetize/status').catch(()=>null)]);
  const bs=books.books||[];const arch=bs.reduce((s,b)=>s+(b.chapters||[]).filter(c=>c.archived).length,0);
  const sales=(lg.ledger&&lg.ledger.sales)||[];const buy=(lg.ledger&&lg.ledger.purchases)||[];
  const inc=sales.reduce((s,x)=>s+(+x.amount||0),0),cost=buy.reduce((s,x)=>s+(+x.cost||+x.amount||0),0);
+ const listed=(ms&&ms.dash&&ms.dash.listed_n)||0;
+ const net=inc-cost;
  $('#dk').innerHTML=[
   ['书项目',bs.length+' 本',''],['已归档章节',arch+' 章',''],
-  ['在售商品',String((await api('/api/goods/repos')).repos||[]).split(',').length,''],
-  ['销售笔数',sales.length+' 单',''],['销售收入','¥'+inc.toFixed(1),''],['采购支出','¥'+cost.toFixed(1),'']]
-  .map(k=>'<div class="card kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>').join('');
- $('#dbooks').innerHTML=bs.map(b=>'<tr class="rowc" onclick="enterN(\''+esc(b.book_id)+'\')"><td><b>《'+esc(b.title)+'》</b></td><td><span class="tag '+(b.running?'b':'v')+'">'+(STAGE_TXT[b.stage]||b.stage)+'</span></td><td class="n mono">'+(b.chapters||[]).length+'</td><td class="n mono">'+(b.chapters||[]).filter(c=>c.archived).length+'</td></tr>').join('')||'<tr><td colspan="4" class="hint">暂无书项目</td></tr>';
+  ['在售商品',listed+' 件','闲鱼'],['销售笔数',sales.length+' 单',''],
+  ['销售收入','¥'+inc.toFixed(1),''],['净收（销−购）','<span style="color:'+(net>=0?'var(--ok)':'var(--bad)')+'">'+(net<0?'−¥':'¥')+Math.abs(net).toFixed(1)+'</span>','']]
+  .map(k=>kpi(k)).join('');
+ $('#dbooks').innerHTML=bs.map(b=>'<tr class="rowc" onclick="enterN(\''+esc(b.book_id)+'\')"><td><b>《'+esc(b.title)+'》</b></td><td><span class="tag '+(b.running?'b':(b.stage==='archived'?'g':'v'))+'">'+(STAGE_TXT[b.stage]||b.stage)+'</span></td><td class="n mono">'+(b.chapters||[]).length+'</td><td class="n mono">'+(b.chapters||[]).filter(c=>c.archived).length+'</td></tr>').join('')||'<tr><td colspan="4" class="hint">还没有书 · 去「小说工厂」新建一本，一句话创意就能开工</td></tr>';
  const tq=mt.tasks||mt.queue||[];
- $('#dtasks').innerHTML=(Array.isArray(tq)?tq:[]).slice(0,6).map(t=>'<div style="padding:4px 0">'+esc(t.label||t.title||JSON.stringify(t).slice(0,60))+' <span class="tag '+(t.status==='done'?'g':'w')+'">'+esc(t.status||'')+'</span></div>').join('')||'<span class="hint">当前无任务</span>';
- $('#dledger').innerHTML='销售 '+sales.length+' 笔 ¥'+inc.toFixed(1)+' · 采购 '+buy.length+' 笔 ¥'+cost.toFixed(1)+' · 净 '+(inc-cost).toFixed(1);
-}
-/* ============ 小说 ============ */
+ $('#dtasks').innerHTML=(Array.isArray(tq)?tq:[]).slice(0,5).map(t=>'<div style="padding:7px 12px;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--card)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.label||t.title||JSON.stringify(t).slice(0,60))+'</span><span class="tag '+(t.status==='done'?'g':'w')+'">'+esc(t.status||'')+'</span></div>').join('')||'<span class="hint">当前无任务——机器即来即走，不占工位</span>';
+ $('#dledger').innerHTML='销售 '+sales.length+' 笔 ¥'+inc.toFixed(1)+' · 采购 '+buy.length+' 笔 ¥'+cost.toFixed(1)+' · 净入 <b style="color:'+(net>=0?'var(--ok)':'var(--bad)')+'">'+(net<0?'−¥':'¥')+Math.abs(net).toFixed(1)+'</b>'}
+</script>
+<script>
+/* ============ 小说工厂 ============ */
 const NB={cur:null,skills:[],sk:0,conf:null};
-async function loadNList(){const d=await api('/api/books');const box=$('#n-repos');box.innerHTML='';
- if(!(d.books||[]).length){box.innerHTML='<div class="empty">还没有书：点「＋ 新建书」开始</div>';return}
- d.books.forEach(b=>{const c=document.createElement('div');c.className='mrepo-card';
-  c.innerHTML='<h4>《'+esc(b.title)+'》'+(b.running?'<span class="tag v">运行中</span>':'')+'</h4>'+
-   '<div><span class="tag v">'+(STAGE_TXT[b.stage]||b.stage)+'</span></div>'+
+async function loadNList(){const d=await api('/api/books');const box=$('#n-repos');if(!box)return;
+ if(!(d.books||[]).length){box.innerHTML='<div class="empty"><span class="big">书架还空着</span>点右上「新建书」，一句话创意就能开工。</div>';return}
+ box.innerHTML='';
+ d.books.forEach(b=>{const c=document.createElement('div');c.className='mrepo-card lift';
+  c.innerHTML='<h4>《'+esc(b.title)+'》'+(b.running?'<span class="tag b">运行中</span>':'')+'</h4>'+
+   '<div><span class="tag '+(b.stage==='archived'?'g':'v')+'">'+(STAGE_TXT[b.stage]||b.stage)+'</span></div>'+
    '<div class="kv" style="margin-top:8px"><span class="k">章节</span><span>'+(b.chapters||[]).length+' 章 · 已归档 '+(b.chapters||[]).filter(x=>x.archived).length+'</span>'+
-   (b.warnings&&b.warnings.length?'<span class="k">警告</span><span style="color:var(--warn)">'+b.warnings.length+' 条</span>':'')+
-   '<span class="k">book_id</span><span class="code hint">'+esc(b.book_id)+'</span></div>';
-  c.onclick=()=>enterN(b.book_id);box.appendChild(c)})}
+   (b.warnings&&b.warnings.length?'<span class="k">提醒</span><span style="color:var(--warn)">'+b.warnings.length+' 条</span>':'')+
+   '<span class="k">编号</span><span class="code hint">'+esc(b.book_id)+'</span></div>';
+  c.onclick=()=>enterN(b.book_id);box.appendChild(c)});
+ stag(box)}
 async function enterN(id){NB.cur=id;$('#nv-list').style.display='none';$('#nv-pane').style.display='';nav('novel');
  const d=await api('/api/books');const b=(d.books||[]).find(x=>x.book_id===id);
  if(!b){exitN();return}
@@ -2906,25 +3057,25 @@ async function enterN(id){NB.cur=id;$('#nv-list').style.display='none';$('#nv-pa
  renderNWorks(b);loadNSkills();loadNConf(b)}
 function exitN(){NB.cur=null;$('#nv-pane').style.display='none';$('#nv-list').style.display='';loadNList()}
 function renderNWorks(b){const id=b.book_id;let btns='';
- if(b.stage==='seed_review')btns+='<button class="btn pri" onclick="nAct(\'approve\')">确认前三章</button><button class="btn red" onclick="nAct(\'reject\')">重新生成前三章</button>';
- else if(b.stage==='awaiting_confirm')btns+='<button class="btn pri" onclick="nAct(\'approve\')">确认本批归档</button>';
- else if(b.stage==='awaiting_direction')btns+='<button class="btn pri" onclick="openDir()">提供下批走向</button><button class="btn" onclick="nAct(\'finish\')">完结入库</button>';
+ if(b.stage==='seed_review')btns+='<button class="btn pri" onclick="nAct(\'approve\')">通过，继续写</button><button class="btn red" onclick="nAct(\'reject\')">退回重写</button>';
+ else if(b.stage==='awaiting_confirm')btns+='<button class="btn pri" onclick="nAct(\'approve\')">本批通过，归档</button>';
+ else if(b.stage==='awaiting_direction')btns+='<button class="btn pri" onclick="openDir()">给下一批指路</button><button class="btn" onclick="nAct(\'finish\')">完结入库</button>';
  else if(b.stage==='archived')btns+='<span class="tag g">已完结入库</span>';
  if(ACTIVE.includes(b.stage))btns+=(b.running?'<button class="btn red" onclick="nAct(\'stop\')">停止</button>':'<button class="btn" onclick="nRun(false)">运行</button><button class="btn" onclick="nRun(true)">单步</button>');
  const chs='<table class="tb"><thead><tr><th>章</th><th>标题</th><th>状态</th><th class="n">轮次</th><th class="n">字数</th><th class="n">操作</th></tr></thead><tbody>'+
-  (b.chapters||[]).map(c=>'<tr><td class="mono">'+c.no+'</td><td>《'+esc(c.title)+'》'+(c.archived?' ✓':'')+'</td>'+
-  '<td><span class="tag '+(c.status==='done'?'v':c.status==='reviewing'?'w':'')+'">'+esc(c.status)+'</span></td>'+
+  (b.chapters||[]).map(c=>'<tr><td class="mono">'+c.no+'</td><td>'+esc(c.title)+(c.archived?' <span class="hint">✓</span>':'')+'</td>'+
+  '<td><span class="tag '+(c.status==='done'?'g':c.status==='reviewing'?'w':'')+'">'+esc(c.status==='done'?'定稿':c.status==='reviewing'?'评审中':c.status)+'</span></td>'+
   '<td class="n mono">'+(c.rounds||'—')+'</td><td class="n mono">'+(c.words||'—')+'</td>'+
-  '<td class="n"><button class="btn sm" onclick="openRead('+c.no+')">阅读</button>'+
-  (c.archived?'':' <button class="btn sm" onclick="openRegen('+c.no+')">重写</button>')+'</td></tr>').join('')+
+  '<td class="n"><button class="btn sm ghost" onclick="openRead('+c.no+')">阅读</button>'+
+  (c.archived?'':' <button class="btn sm ghost" onclick="openRegen('+c.no+')">重写</button>')+'</td></tr>').join('')+
   '</tbody></table>';
- const warns=(b.warnings||[]).map(w=>'<div class="hint" style="color:var(--warn)">⚠ 第'+w.chapter+'章：'+esc(w.note)+'</div>').join('');
+ const warns=(b.warnings||[]).map(w=>'<div class="hint" style="color:var(--warn);padding:2px 0">⚠ 第'+w.chapter+'章：'+esc(w.note)+'</div>').join('');
  $('#nv-works').innerHTML=
  '<div class="card"><div class="cb">'+
- '<div class="btns">'+btns+'<button class="btn" onclick="openRead()">打开书页</button><button class="btn" onclick="openRegen()">重写某章</button><button class="btn" onclick="nAct(\'open\')">打开文件夹</button><button class="btn red" onclick="nDel()">删除</button></div>'+
+ '<div class="btns">'+btns+'<button class="btn" onclick="openRead()">打开书页</button><button class="btn" onclick="openRegen()">重写某章</button><button class="btn" onclick="nAct(\'open\')">打开文件夹</button><span style="flex:1"></span><button class="btn red sm" onclick="nDel()">删除</button></div>'+
  '<div class="chstat">'+chs+'</div>'+warns+
  '<div class="term" id="nlog" style="display:none;margin-top:8px"></div>'+
- '<div class="hr"></div><b style="font-size:13px">执行记录</b><div id="nruns" style="margin-top:8px"></div>'+
+ '<div class="hr"></div><b style="font:800 13px var(--serif)">执行记录</b><div id="nruns" style="margin-top:8px"></div>'+
  '</div></div>';
  renderNOut(id);loadNRuns(id);if(b.running)nLog(id)}
 async function renderNOut(id){
@@ -2934,34 +3085,34 @@ async function renderNOut(id){
  const nars=(W.narrative||[]).filter(w=>w.source&&String(w.source).indexOf(id)>=0);
  const arts=(W.articles||[]).filter(w=>String(w.source||'').indexOf(id)>=0);
  $('#nv-out').innerHTML=
- '<div class="guide"><span><b>①</b> 书稿自动导出（已归档章节→全文 txt）</span><span><b>②</b> 下面三张卡各选一种玩法点按钮</span><span><b>③</b> 产物在下方「本书产出」，按提示去投稿/发布</span></div>'+
+ '<div class="guide"><span><b>①</b> 书稿自动导出（归档章节 → 全文 txt）</span><span><b>②</b> 三张卡各选一种玩法</span><span><b>③</b> 产物在下方「本书产出」，照投稿清单去发布</span></div>'+
  '<div class="stepc"><h5><span class="num">1</span>渠道分发 · 一本书投多个平台，多份稿费</h5>'+
- '<div class="sd">把书稿<b>深度改写</b>成对应平台的版本（不是换标题）：知乎盐选=重构为 8k-16k 字闭环短篇拿会员分成；番茄=连载版前 3 章+大纲拿阅读分成；百家号/公众号=拆成图文拿广告分成。产出含<b>投稿清单</b>（入口+申报提醒）。</div>'+
+ '<div class="sd">把书稿<b>深度改写</b>成对应平台的版本（不是换个标题）：知乎盐选 = 重构为 8k–16k 字闭环短篇拿会员分成；番茄 = 连载版前 3 章 + 大纲拿阅读分成；百家号 / 公众号 = 拆成图文拿广告分成。产出附<b>投稿清单</b>（入口 + 申报提醒）。</div>'+
  '<div class="rowform">'+
  '<span class="rl">目标平台</span><span class="act"><select id="no-chan"><option value="zhihu">知乎盐选短篇（分成最高）</option><option value="fanqie">番茄连载版</option><option value="baijiahao">百家号拆文</option><option value="gzh">公众号图文</option></select>'+
  '<button class="btn sm pri" onclick="nExport(\'channels\',\'adapt\',{to:gv(\'no-chan\')})">开始改写</button>'+
  '<button class="btn sm" onclick="nExport(\'channels\',\'plan\')">先看四渠道评估</button></span></div></div>'+
  '<div class="stepc"><h5><span class="num">2</span>图文成文 · 书的边角料变流量文</h5>'+
- '<div class="sd">取书中情节/情绪成文：<b>故事文</b>自带条漫配图（简笔小人漫画，按序上传即成漫画文），<b>观点文</b>带 2 张配图。发出去吃广告分成；同一本书可以反复出文。</div>'+
+ '<div class="sd">取书里的情节和情绪成文：<b>故事文</b>自带条漫配图（简笔小人漫画，按序上传即成漫画文），<b>观点文</b>带 2 张配图。发出去吃广告分成；同一本书可以反复出文。</div>'+
  '<div class="rowform">'+
- '<span class="rl">发到哪</span><span class="act"><select id="no-art"><option value="baijiahao">百家号（无门槛）</option><option value="gzh">公众号（500粉开流量主）</option></select>'+
- '<span class="rl">文体</span><span class="act"><select id="no-mode"><option value="story">故事文 + 条漫配图</option><option value="essay">观点文 + 配图2张</option></select>'+
+ '<span class="rl">发到哪</span><span class="act"><select id="no-art"><option value="baijiahao">百家号（无门槛）</option><option value="gzh">公众号（500 粉开流量主）</option></select>'+
+ '<span class="rl">文体</span><span class="act"><select id="no-mode"><option value="story">故事文 + 条漫配图</option><option value="essay">观点文 + 配图 2 张</option></select>'+
  '<button class="btn sm pri" onclick="nExport(\'articles\',\'\',{platform:gv(\'no-art\'),mode:gv(\'no-mode\')})">写一篇</button></span></div></div>'+
  '<div class="stepc"><h5><span class="num">3</span>视频化 · 故事变国风动画成片</h5>'+
- '<div class="sd">书稿→分镜表→AI 生图→卡点成片（自动字幕）。发<b>小红书/抖音</b>涨粉引流，引流回闲鱼在售链接。耗时几分钟。</div>'+
+ '<div class="sd">书稿 → 分镜表 → AI 生图 → 卡点成片（自动字幕）。发<b>小红书 / 抖音</b>涨粉引流，引流回闲鱼在售链接。耗时几分钟。</div>'+
  '<div class="rowform">'+
  '<span class="rl">镜头数</span><span class="act"><input type="number" id="no-sc" style="width:70px" value="8">'+
  '<button class="btn sm pri" onclick="nExport(\'narrative\',\'\',{scenes:gv(\'no-sc\')})">拆分镜并出片</button></span></div></div>'+
  '<div class="logstrip" id="no-log" style="display:none"></div>'+
- '<div class="card" style="margin-top:6px"><div class="ch"><span class="t">本书产出</span><span class="s">点产物里的链接看文件；投稿入口在产出的投稿清单里</span></div><div class="cb" id="no-outs"></div></div>';
+ '<div class="card" style="margin-top:6px"><div class="ch"><span class="t">本书产出</span><span class="s">点条目看全文；投稿入口在投稿清单里</span></div><div class="cb" id="no-outs"></div></div>';
  renderNOutList(id,chs,nars,arts)}
 async function nAct(a){if(a==='delete')return;
  const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/'+a,'POST',{});
- if(r.output)alert(r.output);toast(r.ok?(r.msg||'完成'):(r.error||'失败'));refreshN()}
+ if(r.output)alert(r.output);toast(r.ok?(r.msg||'完成'):(r.error||'失败'),r.ok?'ok':'err');refreshN();refreshInbox(true).then(()=>{if(document.querySelector('#v-dash.on'))dashInbox()})}
 async function nRun(step){const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/'+(step?'step':'run'),'POST',{});
- if(r.error){toast(r.error);return}toast(r.msg);refreshN()}
-function nDel(){if(!confirm('删除本书（含章节/执行记录/入库文件）？'))return;
- api('/api/books/'+encodeURIComponent(NB.cur)+'/delete','POST',{}).then(r=>{toast(r.ok?'已删除':(r.error||'失败'));exitN()})}
+ if(r.error){toast(r.error,'err');return}toast(r.msg||'已启动','ok');refreshN()}
+function nDel(){if(!confirm('删除本书？章节、执行记录、入库文件都会一起删掉。'))return;
+ api('/api/books/'+encodeURIComponent(NB.cur)+'/delete','POST',{}).then(r=>{toast(r.ok?'已删除':(r.error||'失败'),r.ok?'ok':'err');exitN()})}
 async function refreshN(){const d=await api('/api/books');const b=(d.books||[]).find(x=>x.book_id===NB.cur);
  if(b){renderNWorks(b);if(b.running)nLog(NB.cur)}}
 let NLOG={off:0,timer:null};
@@ -2975,81 +3126,83 @@ async function loadNRuns(id){const r=await api('/api/books/'+encodeURIComponent(
   '<b class="code">'+esc(x.run_id)+'</b><span class="tag '+(x.status==='done'?'g':'w')+'">'+esc(x.status||'')+'</span>'+
   '<span class="hint">'+(x.steps||[]).length+' 步 · '+esc(x.started_at||'')+'</span><span style="flex:1"></span><span class="hint">展开 ▾</span></div>'+
   '<div id="rn-'+esc(x.run_id)+'" style="display:none;padding:4px 13px 12px">'+
-  (x.steps||[]).map(s=>'<div class="runrow" style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;font-size:12px">'+
+  (x.steps||[]).map(s=>'<div style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;font-size:12px;background:var(--card2)">'+
    '<span class="code">#'+s.no+' '+esc(s.name)+'</span>'+(s.note?' · '+esc(s.note):'')+'<span class="hint" style="float:right">'+esc(s.at||'')+'</span></div>').join('')+
-  '</div></div>').join('')||'<span class="hint">暂无</span>'}
+  '</div></div>').join('')||'<span class="hint">暂无执行记录</span>'}
 window.toggleRun=rid=>{const el=document.getElementById('rn-'+rid);if(el)el.style.display=el.style.display==='none'?'':'none'}
 function openDir(){openModal('m-dir');$('#d-book').textContent=NB.cur;
- api('/api/books/'+encodeURIComponent(NB.cur)+'/digest').then(r=>{$('#d-digest').textContent=r.digest||r.content||'(无摘要)'})}
-async function submitDirection(){const t=$('#d-text').value.trim();if(!t){toast('请填写走向');return}
+ api('/api/books/'+encodeURIComponent(NB.cur)+'/digest').then(r=>{$('#d-digest').textContent=r.digest||r.content||'（无摘要）'})}
+async function submitDirection(){const t=$('#d-text').value.trim();if(!t){toast('写几句走向，机器才知道往哪写','err');return}
  const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/direction','POST',{text:t,n:parseInt($('#d-n').value)||undefined});
- toast(r.ok?'本批生成已启动':(r.error||r.msg||'失败'));closeModal('m-dir');refreshN()}
+ toast(r.ok?'本批生成已启动':'（'+(r.error||r.msg||'失败')+'）',r.ok?'ok':'err');closeModal('m-dir');refreshN()}
 function openRegen(ch){openModal('m-regen');$('#rg-tag').textContent=NB.cur+(ch?(' · 第'+ch+'章'):'');window.__rgch=ch||null}
-async function submitRegen(){const t=$('#rg-text').value.trim();if(!t){toast('请填写重写要求');return}
+async function submitRegen(){const t=$('#rg-text').value.trim();if(!t){toast('先写重写要求','err');return}
  const ch=window.__rgch||parseInt(prompt('重写第几章？','1'));if(!ch)return;
  const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/regen','POST',{chapter:parseInt(ch),note:t});
- toast(r.ok?'重写已启动':(r.error||'失败'));closeModal('m-regen');refreshN()}
+ toast(r.ok?'重写已启动':(r.error||'失败'),r.ok?'ok':'err');closeModal('m-regen');refreshN()}
 let CMODE='generate';
 $$('#c-modes .modec').forEach(b=>b.onclick=()=>{$$('#c-modes .modec').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
  CMODE=b.dataset.m;const s=$('#c-seed');
  if(CMODE==='generate'){$('#c-seed-l').textContent='创意';s.placeholder='一句话创意：现代快递员穿越盛唐长安…'}
  if(CMODE==='provide'){$('#c-seed-l').textContent='完整大纲';s.placeholder='粘贴前三章大纲，每章一段'}
- if(CMODE==='optimize'){$('#c-seed-l').textContent='草稿';s.placeholder='粘贴草稿，AI 补设定修节奏'}});
+ if(CMODE==='optimize'){$('#c-seed-l').textContent='草稿';s.placeholder='粘贴草稿，AI 补设定、修节奏'}});
 async function submitCreate(){const t=$('#c-title').value.trim(),s=$('#c-seed').value.trim();
- if(!t){toast('请填写书名');return}if(!s){toast('请填写创意/大纲/草稿');return}
+ if(!t){toast('先起个书名','err');return}if(!s){toast('创意 / 大纲 / 草稿，总得给一样','err');return}
  const r=await api('/api/books/create','POST',{title:t,mode:CMODE,seed_text:s,batch:parseInt($('#c-batch').value)||3});
- toast(r.ok?(r.msg||'已创建'):(r.error||'失败'));closeModal('m-create');
+ toast(r.ok?(r.msg||'已创建，机器开工了'):(r.error||'失败'),r.ok?'ok':'err');closeModal('m-create');
  if(r.ok){$('#c-title').value='';$('#c-seed').value='';loadNList();enterN(r.book_id||t)}}
 async function loadNSkills(){const d=await api('/api/bookskills/'+encodeURIComponent(NB.cur));NB.skills=d.skills||[];
  $('#nsk-note').textContent='副本优先于全局 · 共 '+NB.skills.length+' 个';
  $('#nsk-list').innerHTML=NB.skills.map((s,i)=>'<div class="skl" data-i="'+i+'"><div><div class="fn code">'+esc(s.file)+'</div><div class="fu">'+esc(s.desc||'')+'</div></div><span class="sp"></span>'+
-  (s.has_local?(s.is_modified?'<span class="tag w">副本已改</span>':'<span class="tag">副本=全局</span>'):'<span class="hint">无副本·保存即创建</span>')+'</div>').join('');
+  (s.has_local?(s.is_modified?'<span class="tag w">副本已改</span>':'<span class="tag">副本=全局</span>'):'<span class="hint">无副本 · 保存即创建</span>')+'</div>').join('');
  $$('#nsk-list .skl').forEach(el=>el.onclick=()=>{NB.sk=+el.dataset.i;
-  $$('#nsk-list .skl').forEach(x=>x.classList.remove('on'));el.style.background='var(--novel-soft)';
+  $$('#nsk-list .skl').forEach(x=>x.classList.remove('on'));el.classList.add('on');
   const s=NB.skills[NB.sk];$('#ned-file').textContent=s.file;$('#ned').value=s.content||''});
  if(NB.skills.length){const s=NB.skills[0];$('#ned-file').textContent=s.file;$('#ned').value=s.content||'';NB.sk=0}}
 async function nskillSave(){const s=NB.skills[NB.sk];if(!s)return;
  const r=await api('/api/bookskill/'+encodeURIComponent(NB.cur)+'/'+s.file,'POST',{content:$('#ned').value});
- toast(r.ok?'已保存到本书副本':(r.error||'失败'));loadNSkills()}
-async function nskillSync(){if(!confirm('用全局最新覆盖本书全部副本？'))return;
- const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/skillsync','POST',{});toast(r.ok?'已同步':(r.error||'失败'));loadNSkills()}
-async function nskillFollow(){const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/skillfollow','POST',{});toast(r.ok?'已恢复跟随全局':(r.error||'失败'));loadNSkills()}
-let NCONF=null;
-async function loadNConf(b){const c=await api('/api/config');NCONF=c;const n=c.novel||{};
- const rows=[['batch_size',b.batch||(n.batch_size||3)],['words_per_chapter',n.words_per_chapter||3000],['max_review_rounds',n.max_review_rounds||3],['llm.model',(c.llm&&c.llm.model)||''],['email.smtp',(c.email&&c.email.smtp_host)||'（未配置）']];
+ toast(r.ok?'已保存到本书副本':(r.error||'失败'),r.ok?'ok':'err');loadNSkills()}
+async function nskillSync(){if(!confirm('用全局最新版本覆盖本书全部副本？'))return;
+ const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/skillsync','POST',{});toast(r.ok?'已同步':(r.error||'失败'),r.ok?'ok':'err');loadNSkills()}
+async function nskillFollow(){const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/skillfollow','POST',{});toast(r.ok?'已恢复跟随全局':(r.error||'失败'),r.ok?'ok':'err');loadNSkills()}
+async function loadNConf(b){const c=await api('/api/config');const n=c.novel||{};
+ const rows=[['每批章数',b.batch||(n.batch_size||3)],['每章字数',n.words_per_chapter||3000],['评审轮数上限',n.max_review_rounds||3],['模型',(c.llm&&c.llm.model)||'—'],['审核邮箱',(c.email&&c.email.smtp_host)||'（未配置）']];
  $('#nconf-kv').innerHTML=rows.map(r=>'<span class="k">'+r[0]+'</span><span class="code">'+esc(String(r[1]))+'</span>').join('')}
-async function saveNConf(){toast('参数在 config.json 管理（流水线参数面板规划中）')}
-/* 书页 */
+/* 书页阅读器 */
 const RD={chapters:[],no:null};
 async function openRead(jump){openModal('m-read');const d=await api('/api/books/'+encodeURIComponent(NB.cur)+'/read');
- if(d.error){toast(d.error);return}
+ if(d.error){toast(d.error,'err');return}
  RD.chapters=d.chapters||[];$('#rd-title').textContent='《'+d.title+'》';$('#rd-stage').textContent=STAGE_TXT[d.stage]||d.stage||'';
  renderToc();if(jump)loadCh(jump)}
 function renderToc(){const tw=RD.chapters.reduce((s,c)=>s+(c.words||0),0);
- $('#rd-toc').innerHTML='<div class="hint" style="padding:4px 12px">目录 · '+RD.chapters.length+' 章 · '+tw+' 字</div>'+
- RD.chapters.map(c=>'<div class="toc-item'+(c.no===RD.no?' on':'')+'" onclick="loadCh('+c.no+')"><span class="no">'+c.no+'</span><span>《'+esc(c.title)+'》</span><span style="margin-left:auto;font-size:11px;color:var(--ink3)">'+(c.words?c.words+'字':'未生成')+(c.archived?' ✓':'')+'</span></div>').join('')}
+ $('#rd-toc').innerHTML='<div class="hint" style="padding:4px 12px;font-weight:800">目录 · '+RD.chapters.length+' 章 · '+tw+' 字</div>'+
+ RD.chapters.map(c=>'<div class="toc-item'+(c.no===RD.no?' on':'')+'" onclick="loadCh('+c.no+')"><span class="no">'+c.no+'</span><span>'+esc(c.title)+'</span><span class="ld"></span><span style="font-size:11px;color:var(--ink3);white-space:nowrap">'+(c.words?c.words+'字':'未生成')+(c.archived?' ✓':'')+'</span></div>').join('')}
 async function loadCh(no){RD.no=no;renderToc();
  const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/chapter/'+no);
  const c=RD.chapters.find(x=>x.no===no)||{};
  $('#rd-body').innerHTML=r.error?'<div class="hint">'+esc(r.error)+'</div>':
-  '<h2 style="margin-bottom:16px">第'+no+'章 '+esc(r.title||c.title||'')+'</h2><div class="prose">'+esc(r.final||r.text||'')+'</div>'}
-/* ============ 搬运 ============ */
+  '<h2 style="margin-bottom:18px;font:800 20px var(--serif)">第'+no+'章 · '+esc(r.title||c.title||'')+'</h2><div class="prose">'+esc(r.final||r.text||'')+'</div>'}
+
+/* ============ 搬运引擎 ============ */
 const MB={repo:null,items:[],states:['collected','ready_review','approved','queued','publishing','ready_publish_manual','published','rejected','collect_failed'],cur:null};
-async function loadMList(){const d=await api('/api/media/repos');const box=$('#m-repos');box.innerHTML='';
- (d.repos||[]).forEach(r=>{const c=document.createElement('div');c.className='mrepo-card';
+async function loadMList(){const d=await api('/api/media/repos');const box=$('#m-repos');if(!box)return;
+ if(!(d.repos||[]).length){box.innerHTML='<div class="empty"><span class="big">还没有采集仓库</span>点「新建仓库」，填个关键词，采集就会自己跑。</div>';return}
+ box.innerHTML='';
+ (d.repos||[]).forEach(r=>{const c=document.createElement('div');c.className='mrepo-card lift';
   const sch=r.schedule&&r.schedule.enabled?('每日 '+r.schedule.time):'手动';
   c.innerHTML='<h4>'+esc(r.title)+'<span class="tag o">'+esc(r.source&&r.source.type||r.type||'video')+'</span></h4>'+
    '<div class="kv"><span class="k">关键词</span><span>'+esc(r.source&&r.source.keyword||r.keyword||'—')+'</span>'+
-   '<span class="k">调度</span><span>'+sch+'</span><span class="k">repo_id</span><span class="code hint">'+r.repo_id+'</span></div>'+
-   '<div class="btns"><button class="btn sm pri" onclick="event.stopPropagation();MR=\''+r.repo_id+'\';openCollect()">采集</button></div>';
-  c.onclick=()=>enterM(r.repo_id);box.appendChild(c)})}
+   '<span class="k">调度</span><span>'+sch+'</span><span class="k">编号</span><span class="code hint">'+r.repo_id+'</span></div>'+
+   '<div class="btns"><button class="btn sm pri" onclick="event.stopPropagation();openCollect(\''+r.repo_id+'\')">采集一批</button></div>';
+  c.onclick=()=>enterM(r.repo_id);box.appendChild(c)});
+ stag(box)}
 async function enterM(rid){MB.repo=rid;$('#mv-list').style.display='none';$('#mv-pane').style.display='';nav('media');
  const d=await api('/api/media/repos');const r=(d.repos||[]).find(x=>x.repo_id===rid)||{};
  $('#mc-id').textContent=rid;$('#mc-title').textContent=r.title||'';
- const sel=$('#mw-state');const cv=sel.value;sel.innerHTML='<option value="">全部状态</option>'+MB.states.map(s=>'<option>'+s+'</option>').join('');sel.value=cv;
+ const sel=$('#mw-state');const cv=sel.value;sel.innerHTML='<option value="">全部状态</option>'+MB.states.map(s=>'<option value="'+s+'">'+mState(s)+'</option>').join('');sel.value=cv;
  loadMWorks();loadMSkills();
  const sch=r.schedule&&r.schedule.enabled;
- $('#mconf-kv').innerHTML=[['repo_id',rid],['标题',r.title||''],['来源',(r.source&&r.source.type)||'video'],['关键词',(r.source&&r.source.keyword)||''],['per_run',(r.source&&r.source.per_run)||r.per_run||''],['调度',sch?('每日 '+(r.schedule.time||'')):'手动']]
+ $('#mconf-kv').innerHTML=[['仓库编号',rid],['名称',r.title||''],['来源',(r.source&&r.source.type)||'video'],['关键词',(r.source&&r.source.keyword)||''],['每轮采集',(r.source&&r.source.per_run)||r.per_run||''],['调度',sch?('每日 '+(r.schedule.time||'')):'手动']]
   .map(x=>'<span class="k">'+x[0]+'</span><span class="code">'+esc(String(x[1]))+'</span>').join('')}
 function exitM(){MB.repo=null;$('#mv-pane').style.display='none';$('#mv-list').style.display='';loadMList()}
 $('#mw-state').onchange=()=>{PGS.mw=1;loadMWorks()};
@@ -3059,39 +3212,40 @@ async function loadMWorks(){if(!MB.repo)return;
 function renderMW(){const box=$('#mw-list');const PER=20;
  const pages=Math.max(1,Math.ceil(MB.items.length/PER));if((PGS.mw||1)>pages)PGS.mw=pages;PGS.mw=PGS.mw||1;
  const page=MB.items.slice((PGS.mw-1)*PER,PGS.mw*PER);
- box.innerHTML='<div class="hint" style="padding:4px 8px">工程 · '+MB.items.length+' 条</div>'+
+ box.innerHTML='<div class="hint" style="padding:4px 8px">作品 · '+MB.items.length+' 条</div>'+
   page.map(w=>'<div class="mwork" data-id="'+w.work_id+'">'+
-   (w.thumb?'<img class="mthumb" src="api/media/work/'+encodeURIComponent(w.work_id)+'/thumb">':'<div class="mthumb"></div>')+
+   (w.thumb?'<img class="mthumb" src="api/media/work/'+encodeURIComponent(w.work_id)+'/thumb" loading="lazy">':'<div class="mthumb"></div>')+
    '<div class="mbody2"><b title="'+esc(w.title)+'">'+esc(w.title||'(无标题)')+'</b>'+
    '<span class="hint">@'+esc(w.uploader||'?')+(w.duration?' · '+w.duration+'s':'')+'</span>'+
-   '<div><span class="tag '+(w.state==='published'?'g':w.state==='ready_review'?'w':w.state==='collect_failed'?'r':'')+'">'+esc(w.state)+'</span></div></div></div>').join('')||
-  '<div class="hint" style="padding:12px">暂无工程：点「采集」开始</div>';
+   '<div><span class="tag '+mTag(w.state)+'">'+mState(w.state)+'</span></div></div></div>').join('')||
+  '<div class="hint" style="padding:14px 8px">这个仓库还没有作品：点右上「采集一批」试试</div>';
  if(pages>1)drawPG('#mw-pg','mw',MB.items.length,PER,renderMW);
- box.querySelectorAll('.mwork').forEach(el=>el.onclick=()=>openMWork(el.dataset.id))}
+ box.querySelectorAll('.mwork').forEach(el=>el.onclick=()=>openMWork(el.dataset.id));
+ stag(box)}
 async function openMWork(wid){const w=MB.items.find(x=>x.work_id===wid);if(!w)return;
  openModal('m-work');$('#wk-title').textContent=w.title||wid;
- $('#wk-tag').innerHTML='<span class="tag '+(w.state==='published'?'g':w.state==='ready_review'?'w':w.state==='collect_failed'?'r':'o')+'">'+esc(w.state)+'</span>';
- $('#wk-body').innerHTML='<div class="kv">'+[['work_id',w.work_id],['时长',(w.duration||'—')+' 秒'],['关键词',w.keyword||'—'],['授权',w.license?'已登记':'未登记']].map(r=>'<span class="k">'+r[0]+'</span><span class="code">'+esc(String(r[1]))+'</span>').join('')+'</div>'+
+ $('#wk-tag').innerHTML='<span class="tag '+mTag(w.state)+'">'+mState(w.state)+'</span>';
+ $('#wk-body').innerHTML='<div class="kv">'+[['作品编号',w.work_id],['时长',(w.duration||'—')+' 秒'],['关键词',w.keyword||'—'],['授权登记',w.license?'已登记':'未登记']].map(r=>'<span class="k">'+r[0]+'</span><span class="code">'+esc(String(r[1]))+'</span>').join('')+'</div>'+
   (w.thumb?'<div style="margin-top:12px"><img src="api/media/work/'+encodeURIComponent(wid)+'/thumb" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></div>':'');
  const F=$('#wk-foot');F.innerHTML='';
  const mk=(t,fn,cls)=>{const b=document.createElement('button');b.className='btn sm '+(cls||'');b.textContent=t;b.onclick=fn;F.appendChild(b)};
- if(w.state==='ready_review')mk('✓ 放行进队列',()=>mAction({action:'queue',work_ids:[wid]}),'pri');
- if(w.state==='ready_review')mk('淘汰',()=>mAction({action:'reject',work_ids:[wid]}));
- if(w.state==='approved'||w.state==='queued')mk('确认发布（本机代理）',()=>mAction({action:'autopub',work_ids:[wid]}),'pri');
- mk('删除',()=>mAction({action:'delwork',work_id:wid}),'red')}
-async function mAction(body){const r=await api('/api/media/action','POST',body);
- toast(r.ok?(r.msg||'完成'):(r.error||'失败'));loadMWorks()}
-function openCollect(){if(!MB.repo){toast('请先进入仓库');return}$('#col-repo').textContent=MB.repo;openModal('m-collect')}
+ if(w.state==='ready_review')mk('✓ 放行进发布队列',()=>mActionM({action:'queue',work_ids:[wid]}),'pri');
+ if(w.state==='ready_review')mk('淘汰',()=>mActionM({action:'reject',work_ids:[wid]}));
+ if(w.state==='approved'||w.state==='queued')mk('确认发布（走本机代理）',()=>mActionM({action:'autopub',work_ids:[wid]}),'pri');
+ mk('删除',()=>mActionM({action:'delwork',work_id:wid}),'red')}
+async function mActionM(body){const r=await api('/api/media/action','POST',body);
+ toast(r.ok?(r.msg||'完成'):(r.error||'失败'),r.ok?'ok':'err');loadMWorks();refreshInbox(true)}
+function openCollect(rid){const repo=rid||MB.repo;if(!repo){toast('先进入一个仓库，或从仓库卡片点采集','err');return}
+ MB.repo=repo;$('#col-repo').textContent=repo;openModal('m-collect')}
 async function submitCollect(){const r=await api('/api/media/collect','POST',{keyword:$('#col-kw').value.trim(),repo_id:MB.repo,type:'video',n:parseInt($('#col-n').value)||5});
- toast(r.ok?(r.msg||'采集已启动'):(r.error||'失败'));closeModal('m-collect');setTimeout(loadMWorks,1500)}
+ toast(r.ok?(r.msg||'采集已启动'):(r.error||'失败'),r.ok?'ok':'err');closeModal('m-collect');setTimeout(loadMWorks,1500)}
 function openMNew(){openModal('m-mnew')}
-async function submitMNew(){const t=$('#mn-title').value.trim();if(!t){toast('请填写仓库名');return}
- const id=$('#mn-id').value.trim()||('r_'+Date.now().toString(36));
+async function submitMNew(){const t=$('#mn-title').value.trim();if(!t){toast('给仓库起个名','err');return}
+ const id='r_'+Date.now().toString(36);
  const r=await api('/api/media/repo','POST',{repo:{repo_id:id,title:t,source:{type:$('#mn-src').value,keyword:$('#mn-kw').value.trim(),per_run:parseInt($('#mn-n').value)},schedule:$('#mn-sched').value==='每日定时'?{enabled:true,freq:'daily',time:'17:03'}:undefined}});
- toast(r.ok?'已创建':(r.error||'失败'));closeModal('m-mnew');loadMList()}
-async function saveMRepo(){toast('仓库编辑沿用原字段，保存接口同新建；详情见配置页')}
-async function delMRepo(){if(!confirm('删除仓库 '+MB.repo+'？'))return;
- const r=await api('/api/media/repo/del','POST',{repo_id:MB.repo});toast(r.ok?'已删除':(r.error||'失败'));exitM()}
+ toast(r.ok?'仓库建好了':(r.error||'失败'),r.ok?'ok':'err');closeModal('m-mnew');loadMList()}
+async function delMRepo(){if(!confirm('删除仓库 '+MB.repo+'？仓库里的作品不受影响，但调度会停。'))return;
+ const r=await api('/api/media/repo/del','POST',{repo_id:MB.repo});toast(r.ok?'已删除':(r.error||'失败'),r.ok?'ok':'err');exitM()}
 const MSK={list:[],cur:0};
 async function loadMSkills(){const d=await api('/api/media/mskills?repo='+encodeURIComponent(MB.repo));MSK.list=d.skills||[];
  $('#msk-note').textContent='共 '+MSK.list.length+' 个';
@@ -3104,22 +3258,26 @@ async function loadMSkills(){const d=await api('/api/media/mskills?repo='+encode
   $('#med-file').textContent=s.file;$('#med').value=r.content||'';MSK.cur=0}}
 async function mskillSave(){const s=MSK.list[MSK.cur];if(!s)return;
  const r=await api('/api/media/mskill/'+encodeURIComponent(s.file),'POST',{content:$('#med').value,repo:MB.repo});
- toast(r.ok?'已保存仓库副本':(r.error||'失败'))}
-async function mskillSync(){const r=await api('/api/media/mskill-ops','POST',{op:'sync',repo:MB.repo});toast(r.ok?'已同步':(r.error||'失败'));loadMSkills()}
-async function mskillFollow(){const r=await api('/api/media/mskill-ops','POST',{op:'follow',repo:MB.repo});toast(r.ok?'已恢复跟随全局':(r.error||'失败'));loadMSkills()}
-/* ============ 货物 ============ */
+ toast(r.ok?'已保存仓库副本':(r.error||'失败'),r.ok?'ok':'err')}
+async function mskillSync(){const r=await api('/api/media/mskill-ops','POST',{op:'sync',repo:MB.repo});toast(r.ok?'已同步':(r.error||'失败'),r.ok?'ok':'err');loadMSkills()}
+async function mskillFollow(){const r=await api('/api/media/mskill-ops','POST',{op:'follow',repo:MB.repo});toast(r.ok?'已恢复跟随全局':(r.error||'失败'),r.ok?'ok':'err');loadMSkills()}
+
+/* ============ 自动售货机 ============ */
 const GB={repo:null,items:[],states:['sourced','vetted','productized','reviewed','listed','selling','fulfilled','blocked'],cur:null};
-async function loadGList(){const d=await api('/api/goods/repos');const box=$('#g-repos');box.innerHTML='';
- (d.repos||[]).forEach(r=>{const c=document.createElement('div');c.className='mrepo-card';
+async function loadGList(){const d=await api('/api/goods/repos');const box=$('#g-repos');if(!box)return;
+ if(!(d.repos||[]).length){box.innerHTML='<div class="empty"><span class="big">货柜还空着</span>点「新建货柜」，AI 自产一批货，打包好等上架。</div>';return}
+ box.innerHTML='';
+ (d.repos||[]).forEach(r=>{const c=document.createElement('div');c.className='mrepo-card lift';
   c.innerHTML='<h4>'+esc(r.title)+'<span class="tag t">'+(r.channel==='purchase'?'授权采购':'AI 自产')+'</span></h4>'+
-   '<div class="kv"><span class="k">工程</span><span>'+(r.works||0)+' 件</span><span class="k">repo_id</span><span class="code hint">'+r.repo_id+'</span></div>';
-  c.onclick=()=>enterG(r.repo_id);box.appendChild(c)})}
+   '<div class="kv"><span class="k">货物</span><span>'+(r.works||0)+' 件</span><span class="k">编号</span><span class="code hint">'+r.repo_id+'</span></div>';
+  c.onclick=()=>enterG(r.repo_id);box.appendChild(c)});
+ stag(box)}
 async function enterG(rid){GB.repo=rid;$('#gv-list').style.display='none';$('#gv-pane').style.display='';nav('goods');
  const d=await api('/api/goods/repos');const r=(d.repos||[]).find(x=>x.repo_id===rid)||{};
  $('#gc-id').textContent=rid;$('#gc-title').textContent=r.title||'';
- const sel=$('#gw-state');const cv=sel.value;sel.innerHTML='<option value="">全部状态</option>'+GB.states.map(s=>'<option>'+s+'</option>').join('');sel.value=cv;
+ const sel=$('#gw-state');const cv=sel.value;sel.innerHTML='<option value="">全部状态</option>'+GB.states.map(s=>'<option value="'+s+'">'+gState(s)+'</option>').join('');sel.value=cv;
  loadGWorks();loadGSkills();
- $('#gconf-kv').innerHTML=[['repo_id',rid],['标题',r.title||''],['通道',r.channel||'selfgen'],['定价',r.price||'—'],['创建',r.created_at||'']]
+ $('#gconf-kv').innerHTML=[['货柜编号',rid],['名称',r.title||''],['通道',r.channel||'selfgen'],['定价',r.price||'—'],['创建',r.created_at||'']]
   .map(x=>'<span class="k">'+x[0]+'</span><span class="code">'+esc(String(x[1]))+'</span>').join('')}
 function exitG(){GB.repo=null;$('#gv-pane').style.display='none';$('#gv-list').style.display='';loadGList()}
 $('#gw-state').onchange=()=>{PGS.gw=1;loadGWorks()};
@@ -3132,57 +3290,57 @@ function renderGW(){const box=$('#gw-list');const PER=20;
  box.innerHTML='<div class="hint" style="padding:4px 8px">货物 · '+GB.items.length+' 件</div>'+
   page.map(w=>'<div class="mwork" data-id="'+w.id+'"><div class="mbody2"><b>'+esc(w.title||w.topic||'(未命名)')+'</b>'+
    '<span class="hint">'+esc(w.type||'')+' · '+esc(w.created_at||'')+'</span>'+
-   '<div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag '+(w.state==='listed'||w.state==='selling'?'g':w.state==='blocked'?'r':'')+'">'+esc(w.state)+'</span>'+
+   '<div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag '+mTag(w.state)+'">'+gState(w.state)+'</span>'+
    (w.listed?'<span class="tag g">在售</span>':'')+(w.delivery?'<span class="tag g">发货✓</span>':'<span class="tag">发货✗</span>')+'</div></div></div>').join('')||
-  '<div class="hint" style="padding:12px">暂无货物：点「✨ AI 自产」开始</div>';
+  '<div class="hint" style="padding:14px 8px">货柜还没有货：点右上「AI 自产一批」试试</div>';
  if(pages>1)drawPG('#gw-pg','gw',GB.items.length,PER,renderGW);
- box.querySelectorAll('.mwork').forEach(el=>el.onclick=()=>openGWork(el.dataset.id))}
+ box.querySelectorAll('.mwork').forEach(el=>el.onclick=()=>openGWork(el.dataset.id));
+ stag(box)}
 async function openGWork(gid){GB.cur=gid;
  const w=await api('/api/goods/work/'+encodeURIComponent(gid)).catch(e=>null);
- if(!w||w.error){toast(w?w.error:'读取失败');return}
+ if(!w||w.error){toast(w?w.error:'读取失败','err');return}
  const meta=w.meta||{},pr=w.product||{},note=w.note||{},xy=pr.xianyu||{};
  const tiers=pr.pricing||[];
  let pt=tiers.find(t=>String(t.label||t.name||'').indexOf('利润')>=0);
  const price=pt?pt.price:(tiers.length>1?tiers[1].price:(tiers.length?tiers[0].price:0));
  const del=(meta.delivery||{}).text||'';
  openModal('m-work');$('#wk-title').textContent=meta.topic||gid;
- $('#wk-tag').innerHTML='<span class="tag '+(meta.state==='listed'?'g':meta.state==='blocked'?'r':'t')+'">'+esc(meta.state)+'</span>';
+ $('#wk-tag').innerHTML='<span class="tag '+mTag(meta.state)+'">'+gState(meta.state)+'</span>';
  $('#wk-body').innerHTML=
-  '<div class="kv">'+[['gid',gid],['类型',meta.type||''],['状态',meta.state||''],['建议挂价',price?('¥'+price):'待定价'],['发货内容',del?'已设·直发':'未设'],['创建',meta.created||'—']]
+  '<div class="kv">'+[['货物编号',gid],['类型',meta.type||''],['状态',gState(meta.state)||''],['建议挂价',price?('¥'+price):'待定价'],['发货内容',del?'已设 · 直发':'未设'],['创建',meta.created||'—']]
    .map(r=>'<span class="k">'+r[0]+'</span><span class="code">'+esc(String(r[1]))+'</span>').join('')+'</div>'+
-  '<div class="hr"></div><div class="stepc"><h5><span class="num">卡</span>闲鱼商品卡（流水线已产好）</h5><b>'+esc(xy.title||meta.topic||'')+'</b>'+
-  '<div class="hint">定价梯度：'+(tiers.map(t=>esc(String(t.label||t.name||''))+' ¥'+esc(String(t.price||''))).join(' · ')||'未定价（先一键产好）')+'</div>'+
+  '<div class="hr"></div><div class="stepc"><h5><span class="num">卡</span>闲鱼商品卡（流水线已备好）</h5><b>'+esc(xy.title||meta.topic||'')+'</b>'+
+  '<div class="hint">定价梯度：'+(tiers.map(t=>esc(String(t.label||t.name||''))+' ¥'+esc(String(t.price||''))).join(' · ')||'未定价（先「一键产好」）')+'</div>'+
   '<pre class="logstrip" style="display:block">'+esc(xy.desc||'（无描述）')+'</pre></div>'+
   '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0">'+
    ['package/cover.png'].concat((w.ads_imgs||[]).map(x=>'ads/'+x)).map(f=>'<img src="/api/goods/work/'+encodeURIComponent(gid)+'/file/'+f+'" style="width:100%;border-radius:8px;border:1px solid var(--line)" onerror="this.remove()">').join('')+'</div>'+
-  '<div class="stepc"><h5><span class="num">发</span>买家交付预览'+(w.deliverable?'':'（未生成，点「一键产好」）')+'</h5><pre class="logstrip" style="display:block">'+esc((w.deliverable||'').slice(0,600)||'—')+'</pre></div>'+
+  '<div class="stepc"><h5><span class="num">发</span>买家拿到手的内容'+(w.deliverable?'':'（未生成，先「一键产好」）')+'</h5><pre class="logstrip" style="display:block">'+esc((w.deliverable||'').slice(0,600)||'—')+'</pre></div>'+
   ((note.title||note.body)?'<div class="stepc"><h5><span class="num">引</span>引流笔记（小红书试吃版）</h5><b>'+esc(note.title||'')+'</b><pre class="logstrip" style="display:block">'+esc((note.body||'').slice(0,400))+'</pre></div>':'');
  const F=$('#wk-foot');F.innerHTML='';
  const mk=(t,fn,cls)=>{const b=document.createElement('button');b.className='btn sm '+(cls||'');b.textContent=t;b.onclick=fn;F.appendChild(b)};
  if(['sourced','vetted','productized'].includes(meta.state))mk('⚡ 一键产好放着',()=>{closeModal('m-work');gAction({action:'stage',gid})},'pri');
- if(meta.state==='reviewed')mk('🚀 确认发布上架'+(price?('（¥'+price+'）'):''),()=>{if(confirm('发布上架到闲鱼？\n挂价 ¥'+(price||'9.9')+'（利润款）\n买家付款后自动直发全文')){closeModal('m-work');gAction({action:'xianyu-list',gid})}},'pri');
+ if(meta.state==='reviewed')mk('🚀 上架闲鱼'+(price?('（¥'+price+'）'):''),()=>{if(confirm('发布上架到闲鱼？\n挂价 ¥'+(price||'9.9')+'（利润款）\n买家付款后自动直发全文')){closeModal('m-work');gAction({action:'xianyu-list',gid})}},'pri');
  if(meta.state==='listed'){
   const xl=(meta.listings||{}).xianyu;
   if(xl&&xl.url)mk('🔗 闲鱼在架',()=>window.open(xl.url,'_blank'));
-  if(!del)mk('设发货（IM直发）',()=>gAction({action:'link',gid,file:'deliverable',mode:'im_direct'}));}
- mk('AI 自产此货',()=>gAction({action:'selfgen-gid',gid}));
+  if(!del)mk('设发货（聊天直发）',()=>gAction({action:'link',gid,file:'deliverable',mode:'im_direct'}));}
+ mk('AI 重产此货',()=>gAction({action:'selfgen-gid',gid}));
  mk('删除',()=>gAction({action:'delwork',gid}),'red')}
 async function gAction(body){const r=await api('/api/goods/action','POST',body);
- if(r.output)alert(r.output);toast(r.ok?(r.msg||'完成'):(r.error||'失败'));loadGWorks()}
-function openSelfgen(){if(!GB.repo){toast('请先进入仓库');return}$('#sg-repo').textContent=GB.repo;openModal('m-selfgen')}
-async function submitSelfgen(){const t=$('#sg-topic').value.trim();if(!t){toast('请填写主题');return}
+ if(r.output)alert(r.output);toast(r.ok?(r.msg||'完成'):(r.error||'失败'),r.ok?'ok':'err');loadGWorks();refreshInbox(true)}
+function openSelfgen(){if(!GB.repo){toast('先进入一个货柜','err');return}$('#sg-repo').textContent=GB.repo;openModal('m-selfgen')}
+async function submitSelfgen(){const t=$('#sg-topic').value.trim();if(!t){toast('先填主题，如：MBTI 式人格测试','err');return}
  const r=await api('/api/goods/new','POST',{repo:GB.repo,topic:t,n:parseInt($('#sg-n').value)||3,type:'quiz'});
- toast(r.ok?(r.msg||'生成已启动'):(r.error||'失败'));closeModal('m-selfgen');setTimeout(loadGWorks,1500)}
+ toast(r.ok?(r.msg||'生成已启动，几分钟后回来'):(r.error||'失败'),r.ok?'ok':'err');closeModal('m-selfgen');setTimeout(loadGWorks,1500)}
 function openGNew(){openModal('m-gnew')}
-async function submitGNew(){const t=$('#gn-title').value.trim();if(!t){toast('请填写仓库名');return}
- const id=$('#gn-id').value.trim()||('r_'+Date.now().toString(36));
+async function submitGNew(){const t=$('#gn-title').value.trim();if(!t){toast('给货柜起个名','err');return}
+ const id='r_'+Date.now().toString(36);
  const mode=document.querySelector('#gn-modes .modec.sel').dataset.m;
  const r=await api('/api/goods/repo','POST',{repo:{repo_id:id,title:t,channel:mode,price:1}});
- toast(r.ok?'已创建':(r.error||'失败'));closeModal('m-gnew');loadGList()}
+ toast(r.ok?'货柜建好了':(r.error||'失败'),r.ok?'ok':'err');closeModal('m-gnew');loadGList()}
 $$('#gn-modes .modec').forEach(b=>b.onclick=()=>{$$('#gn-modes .modec').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')});
-async function saveGRepo(){toast('仓库编辑沿用原字段')}
-async function delGRepo(){if(!confirm('删除仓库 '+GB.repo+'？'))return;
- const r=await api('/api/goods/repo/del','POST',{repo_id:GB.repo});toast(r.ok?'已删除':(r.error||'失败'));exitG()}
+async function delGRepo(){if(!confirm('删除货柜 '+GB.repo+'？'))return;
+ const r=await api('/api/goods/repo/del','POST',{repo_id:GB.repo});toast(r.ok?'已删除':(r.error||'失败'),r.ok?'ok':'err');exitG()}
 const GSK={list:[],cur:0};
 async function loadGSkills(){const d=await api('/api/goods/skills?repo='+encodeURIComponent(GB.repo));GSK.list=d.skills||[];
  $('#gsk-note').textContent='共 '+GSK.list.length+' 个';
@@ -3195,57 +3353,58 @@ async function loadGSkills(){const d=await api('/api/goods/skills?repo='+encodeU
   $('#ged-file').textContent=s.file;$('#ged').value=r.content||'';GSK.cur=0}}
 async function gskillSave(){const s=GSK.list[GSK.cur];if(!s)return;
  const r=await api('/api/goods/skill/'+encodeURIComponent(s.file),'POST',{content:$('#ged').value,repo:GB.repo});
- toast(r.ok?'已保存仓库副本':(r.error||'失败'))}
-async function gskillSync(){const r=await api('/api/goods/skill-ops','POST',{op:'sync',repo:GB.repo});toast(r.ok?'已同步':(r.error||'失败'));loadGSkills()}
-async function gskillFollow(){const r=await api('/api/goods/skill-ops','POST',{op:'follow',repo:GB.repo});toast(r.ok?'已恢复跟随全局':(r.error||'失败'));loadGSkills()}
+ toast(r.ok?'已保存货柜副本':(r.error||'失败'),r.ok?'ok':'err')}
+async function gskillSync(){const r=await api('/api/goods/skill-ops','POST',{op:'sync',repo:GB.repo});toast(r.ok?'已同步':(r.error||'失败'),r.ok?'ok':'err');loadGSkills()}
+async function gskillFollow(){const r=await api('/api/goods/skill-ops','POST',{op:'follow',repo:GB.repo});toast(r.ok?'已恢复跟随全局':(r.error||'失败'),r.ok?'ok':'err');loadGSkills()}
+
 /* ============ SKILL 库 ============ */
 async function loadSlib(){const d=await api('/api/skills');
- const w=$('#slib');w.innerHTML='';
- const g=document.createElement('div');g.className='hint';g.style.cssText='margin:8px 6px 4px;font-weight:800;color:var(--ink2)';g.textContent='📚 小说（全局 '+((d.skills||[]).length)+'）';w.appendChild(g);
+ const w=$('#slib');w.innerHTML='<div class="hint" style="padding:6px 2px 10px">这里是各条流水线的「大脑」提示词。全局版本是母本，每本书 / 每个仓库可以拉副本自己改。</div>';
+ const g=document.createElement('div');g.className='hint';g.style.cssText='margin:8px 6px 4px;font:800 12px var(--serif);color:var(--ink2)';g.textContent='📚 小说（全局 '+((d.skills||[]).length)+'）';w.appendChild(g);
  (d.skills||[]).forEach(s=>{const r=document.createElement('div');r.className='skl';
   r.innerHTML='<div><div class="fn code">'+esc(s.file)+'</div><div class="fu">'+esc(s.desc||'')+'</div></div><span class="sp"></span><span class="tag v">全局</span>';w.appendChild(r)});
- [['/api/media/mskills','🎬 搬运','o'],['/api/goods/skills','📦 货物','t']].forEach(async([u,label,cls])=>{
+ [['/api/media/mskills','🎬 搬运','o','media'],['/api/goods/skills','📦 货物','t','goods']].forEach(async([u,label,cls,view])=>{
   const dd=await api(u).catch(()=>({}));const list=dd.skills||[];
-  const g2=document.createElement('div');g2.className='hint';g2.style.cssText='margin:14px 6px 4px;font-weight:800;color:var(--ink2)';g2.textContent=label+'（全局 '+list.length+'）';w.appendChild(g2);
+  const g2=document.createElement('div');g2.className='hint';g2.style.cssText='margin:14px 6px 4px;font:800 12px var(--serif);color:var(--ink2)';g2.textContent=label+'（全局 '+list.length+'）';w.appendChild(g2);
   list.forEach(s=>{const r=document.createElement('div');r.className='skl';
-   r.innerHTML='<div><div class="fn code">'+esc(s.file)+'</div><div class="fu">'+esc(s.desc||'')+'</div></div><span class="sp"></span><span class="tag '+cls+'">进入仓库编辑</span>';
-   r.onclick=()=>{nav(u.includes('media')?'media':'goods')};w.appendChild(r)})})}
+   r.innerHTML='<div><div class="fn code">'+esc(s.file)+'</div><div class="fu">'+esc(s.desc||'')+'</div></div><span class="sp"></span><span class="tag '+cls+'">去对应线编辑</span>';
+   r.onclick=()=>nav(view);w.appendChild(r)})})}
+
 /* ============ 台账 ============ */
 async function loadLedger(){const d=await api('/api/goods/ledger');
  const lg=d.ledger||{};const sales=lg.sales||[],buy=lg.purchases||[];
  const inc=sales.reduce((s,x)=>s+(+x.amount||0),0),cost=buy.reduce((s,x)=>s+(+x.cost||+x.amount||0),0);
- $('#lg-sum').textContent='销售 '+sales.length+' 笔 ¥'+inc.toFixed(1)+' · 采购 '+buy.length+' 笔 ¥'+cost.toFixed(1);
+ $('#lg-sum').textContent='销售 '+sales.length+' 笔 ¥'+inc.toFixed(1)+' · 采购 '+buy.length+' 笔 ¥'+cost.toFixed(1)+' · 净 ¥'+(inc-cost).toFixed(1);
  const rows=[...sales.map(x=>({t:x.t||x.time||'',k:'销售',n:x.title||x.gid||'',a:(+x.amount||0),c:true})),
   ...buy.map(x=>({t:x.t||x.time||'',k:'采购',n:x.title||'',a:-(+x.cost||+x.amount||0)}))].sort((a,b)=>(b.t||'').localeCompare(a.t||''));
- $('#lg-body').innerHTML=rows.map(r=>'<tr><td class="mono">'+esc(r.t)+'</td><td><span class="tag '+(r.c?'t':'w')+'">'+r.k+'</span></td><td>'+esc(r.n)+'</td><td class="n" style="font-weight:700;color:'+(r.a>0?'var(--ok)':'var(--ink)')+'">'+(r.a>0?'+':'')+'¥'+Math.abs(r.a).toFixed(2)+'</td></tr>').join('')||'<tr><td colspan="4" class="hint">暂无流水</td></tr>';
+ $('#lg-body').innerHTML=rows.map(r=>'<tr><td class="mono code">'+esc(r.t)+'</td><td><span class="tag '+(r.c?'t':'w')+'">'+r.k+'</span></td><td>'+esc(r.n)+'</td><td class="n mono" style="font-weight:700;color:'+(r.a>0?'var(--ok)':'var(--ink2)')+'">'+(r.a>0?'+':'−')+'¥'+Math.abs(r.a).toFixed(2)+'</td></tr>').join('')||'<tr><td colspan="4" class="hint">还没有流水 · 第一单进来就会记在这里</td></tr>';
  const dv=d.deliveries||{};const dk=Object.keys(dv);
  $('#lg-deliv').innerHTML=dk.slice(-10).map(k=>'<div style="padding:3px 0" class="code">'+esc(k)+' → '+esc(JSON.stringify(dv[k]).slice(0,80))+'</div>').join('')||'<span class="hint">暂无自动发货记录</span>'}
-/* init */
-let MR=null;window.MR=MR;
+
 /* ============ 任务调度 / 账号 ============ */
 async function loadTasks(){
  const [mt,mr]=await Promise.all([api('/api/media/tasks').catch(()=>({})),api('/api/media/repos').catch(()=>({repos:[]}))]);
  const tq=mt.tasks||mt.queue||[];
  const q=$('#tk-queue');
- q.innerHTML=(Array.isArray(tq)?tq:[]).map(t=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12.5px">'+
+ q.innerHTML=(Array.isArray(tq)?tq:[]).map(t=>'<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12.5px;background:var(--card)">'+
   '<b>'+esc(t.label||t.title||t.id||'任务')+'</b>'+
   '<span class="tag '+(t.status==='done'?'g':t.status==='running'?'b':'w')+'">'+esc(t.status||'pending')+'</span>'+
   '<span class="hint">'+esc(t.started_at||t.at||'')+'</span><span style="flex:1"></span>'+
-  (t.status!=='done'?'<span class="hint">进行中…</span>':'')+'</div>').join('')||'<span class="hint">当前无任务</span>';
+  (t.status!=='done'?'<span class="hint">进行中…</span>':'')+'</div>').join('')||'<span class="hint">当前没有排队任务——都是即来即走</span>';
  const rows=(mr.repos||[]).filter(r=>r.schedule&&r.schedule.enabled).map(r=>
   '<tr><td class="code">'+r.repo_id+'</td><td>'+esc(r.source&&r.source.keyword||'')+'</td><td>'+esc(r.schedule.freq||'daily')+'</td><td class="mono">'+esc(r.schedule.time||'')+'</td><td class="n mono">'+(r.schedule.count||r.source&&r.source.per_run||'')+'</td></tr>').join('');
- $('#tk-sched').innerHTML=rows||'<tr><td colspan="5" class="hint">无定时采集仓库</td></tr>'}
+ $('#tk-sched').innerHTML=rows||'<tr><td colspan="5" class="hint">没有定时仓库 · 新建仓库时选「每日定时」即可</td></tr>'}
 async function loadAccts(){
  const c=await api('/api/config');window.__CFG=c;const llm=c.llm||{},em=c.email||{},im=c.imap||{},xh=c.xhs||{};
  const keyOK=!!(llm.api_key&&llm.api_key.length>5);
  const rows=[
-  ['LLM · '+(llm.model||''),keyOK?'ok':'warn',keyOK?('已配置 · '+(llm.base_url||'')):'api_key 未配置（mock 干跑）'],
-  ['审核邮箱（SMTP）',(em.user&&em.auth_code)?'ok':'warn',(em.user&&em.auth_code)?(em.user+' → '+(em.to||em.user)):'未配置：批次完成不推邮件，UI 按钮确认'],
-  ['邮件回执（IMAP）',(im.user&&im.auth_code)?'ok':'warn',(im.user&&im.auth_code)?im.user:'未配置：不能用邮件回复确认'],
-  ['小红书发布',(xh.enabled===true)?'ok':'info',xh.enabled?'Playwright 自动上传':'本机发布代理模式（推荐）'],
-  ['闲鱼（fish.py）','info','Cookie 见 store_goods/_xianyu_session.json · 扫码：python fish.py login'],
+  ['AI 接口 · '+(llm.model||''),keyOK?'ok':'warn',keyOK?('已配置 · '+(llm.base_url||'')):'api_key 未配置——流水线会以干跑模式跑，不出真内容'],
+  ['审核邮箱（SMTP）',(em.user&&em.auth_code)?'ok':'warn',(em.user&&em.auth_code)?(em.user+' → '+(em.to||em.user)):'未配置：批次完成不推邮件，直接在验收台确认'],
+  ['邮件回执（IMAP）',(im.user&&im.auth_code)?'ok':'warn',(im.user&&im.auth_code)?im.user:'未配置：不能通过回邮件来确认'],
+  ['小红书发布',(xh.enabled===true)?'ok':'info',xh.enabled?'服务器 Playwright 自动上传':'本机发布代理模式（推荐，扫码在自己电脑上发）'],
+  ['闲鱼（fish.py）','info','登录态存在 store_goods/_xianyu_session.json · 失效就跑 python fish.py login 重新扫码'],
  ];
- $('#ac-body').innerHTML=rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td><span class="tag '+(r[1]==='ok'?'g':r[1]==='warn'?'w':'')+'">'+(r[1]==='ok'?'✓ 正常':r[1]==='warn'?'⚠ 未配置':'信息')+'</span></td><td class="hint">'+esc(r[2])+'</td></tr>').join('');
+ $('#ac-body').innerHTML=rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td><span class="tag '+(r[1]==='ok'?'g':r[1]==='warn'?'w':'')+'">'+(r[1]==='ok'?'✓ 正常':r[1]==='warn'?'待配置':'· 信息')+'</span></td><td class="hint">'+esc(r[2])+'</td></tr>').join('');
  const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!=null)el.value=v};
  set('cf-lurl',llm.base_url);set('cf-lmodel',llm.model);set('cf-ltemp',llm.temperature);
  set('cf-ehost',em.smtp_host);set('cf-eport',em.smtp_port);set('cf-euser',em.user);set('cf-eto',em.to);
@@ -3263,11 +3422,15 @@ async function saveAccts(){
   user:$('#cf-iuser').value.trim(),auth_code:$('#cf-icode').value.trim()||(c.imap||{}).auth_code||''};
  c.xhs=Object.assign({},c.xhs,{enabled:$('#cf-xhs').value==='true'});
  const r=await api('/api/config','POST',c);
- toast(r.ok?'已保存（立即生效）':(r.error||'保存失败'));loadAccts()}
-loadDash();loadNList();loadMList();loadGList();
+ toast(r.ok?'已保存，立即生效':(r.error||'保存失败'),r.ok?'ok':'err');loadAccts()}
+
+/* ============ 启动 ============ */
+loadDash();loadNList();loadMList();loadGList();refreshInbox(false);
+if(location.hash){const v=location.hash.slice(1);if(TITLES[v])nav(v)}
 </script>
 </body>
 </html>
+
 
 """
 
