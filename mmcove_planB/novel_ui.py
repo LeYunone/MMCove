@@ -2381,15 +2381,31 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 .outrow:hover{background:var(--card2)}
 .outrow:last-child{border-bottom:0}
 .outrow .om{font:700 13px var(--serif);flex-shrink:0}
-/* ---- 验收台 ---- */
-.rv-item{display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--card);box-shadow:var(--sh);transition:transform .18s var(--ei),box-shadow .18s var(--ei),border-color .18s}
-.rv-item:hover{transform:translateY(-2px);box-shadow:var(--sh-lift)}
+/* ---- 验收台（终点操作台） ---- */
+.rv-card{border:1px solid var(--line);border-radius:11px;background:var(--card);box-shadow:var(--sh);transition:transform .18s var(--ei),box-shadow .18s var(--ei),border-color .18s}
+.rv-card:hover{transform:translateY(-2px);box-shadow:var(--sh-lift)}
+.rv-head{display:flex;gap:12px;align-items:center;padding:13px 15px;cursor:pointer;user-select:none}
 .rv-zi{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 16px/1 var(--serif);flex-shrink:0;border:1.5px solid}
 .rv-zi.novel{color:var(--novel);border-color:var(--novel-line);background:var(--novel-soft)}
 .rv-zi.media{color:var(--media);border-color:var(--media-line);background:var(--media-soft)}
 .rv-zi.goods{color:var(--goods);border-color:var(--goods-line);background:var(--goods-soft)}
-.rv-item .tt{font:800 14px/1.4 var(--serif)}
-.rv-item .ss{font-size:12px;color:var(--ink2);margin-top:2px}
+.rv-head .tt{font:800 14px/1.4 var(--serif);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-head .ss{font-size:12px;color:var(--ink2);margin-top:2px}
+.rv-body{border-top:1px dashed var(--line2);padding:13px 15px}
+.rv-chrow{display:flex;gap:6px;flex-wrap:wrap}
+.rv-chip{border:1px solid var(--line2);background:var(--card);border-radius:99px;padding:4.5px 13px;font-size:12px;color:var(--ink2);transition:all .15s}
+.rv-chip:hover{border-color:var(--ink3);color:var(--ink)}
+.rv-chip.on{background:var(--seal-soft);border-color:var(--seal-line);color:var(--seal-deep);font-weight:700}
+.rv-prev{margin-top:8px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 13px;min-height:46px;max-height:300px;overflow-y:auto}
+.rv-prevtxt{font-size:12.5px;color:var(--ink2);line-height:1.85;white-space:pre-wrap;word-break:break-word}
+.rv-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.rv-thumb{width:132px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex-shrink:0;background:var(--paper2)}
+.rv-gwrap{display:flex;gap:12px;align-items:flex-start}
+.rv-set{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.rv-set .rl{font-size:12px;color:var(--ink3);font-weight:700}
+.rv-set input[type=number]{width:92px;padding:7px 10px;border:1px solid var(--line2);border-radius:8px;font-size:14px;background:var(--card)}
+.rv-set select{padding:7px 10px;border:1px solid var(--line2);border-radius:8px;font-size:13px;background:var(--card);max-width:200px}
+.rv-dir{width:100%;margin-top:8px}
 /* ============ 移动端适配（≤768px 底部导航 + 单列版面） ============ */
 .bnav{display:none}
 @media(max-width:768px){
@@ -2490,9 +2506,11 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 
  <!-- ============ 验收台 ============ -->
  <section class="view" id="v-review">
-  <div class="card"><div class="ch"><span class="t">验收台</span><span class="s">机器干完活，把需要拍板的事都送到这里</span><span class="sp"></span>
-   <button class="btn sm" onclick="refreshInbox(true)"><b style="margin-right:4px">↻</b>刷新</button></div>
+  <div class="card"><div class="ch"><span class="t">验收台</span><span class="s">看一眼 · 改两笔 · 直接做完最后一步</span><span class="sp"></span>
+   <button class="btn sm" onclick="refreshInbox(true).then(()=>renderReview())"><b style="margin-right:4px">↻</b>刷新</button></div>
    <div class="cb"><div id="rv-list"></div></div></div>
+  <div class="card" style="margin-top:14px;display:none" id="rv-logcard"><div class="ch"><span class="t">出口任务日志</span><span class="sp"></span><span class="s" id="rv-run"></span></div>
+   <div class="cb"><pre class="logstrip" id="rv-log" style="max-height:170px"></pre></div></div>
  </section>
 
  <!-- ============ 小说工厂 ============ -->
@@ -2912,8 +2930,8 @@ $$('.tabs').forEach(tb=>tb.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
  const box=tb.parentElement;box.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
  box.querySelectorAll('.tp').forEach(p=>p.classList.toggle('on',p.dataset.t===t.dataset.t));t.classList.add('on')}));
 
-/* ============ 验收台：全平台待办聚合 ============ */
-let _INBOX={t:0,items:[]};
+/* ============ 验收台：全平台待办聚合 + 终点操作 ============ */
+let _INBOX={t:0,items:[],archived:[]};
 async function refreshInbox(force){
  const now=Date.now();
  if(!force&&now-_INBOX.t<8000)return _INBOX.items;
@@ -2923,25 +2941,152 @@ async function refreshInbox(force){
   api('/api/goods/list?state=reviewed').catch(()=>({works:[]}))]);
  const items=[];
  (b.books||[]).forEach(x=>{
-  if(x.stage==='seed_review')items.push({line:'novel',title:x.title,sub:'前三章写好了，等主编过目',go:()=>enterN(x.book_id)});
-  else if(x.stage==='awaiting_confirm')items.push({line:'novel',title:x.title,sub:'本批章节待确认归档',go:()=>enterN(x.book_id)});
-  else if(x.stage==='awaiting_direction')items.push({line:'novel',title:x.title,sub:'下一批剧情等你指路',go:()=>enterN(x.book_id)});});
- (m.works||[]).slice(0,30).forEach(w=>items.push({line:'media',title:w.title||w.work_id,sub:'搬运改写完，待验收放行',go:async()=>{nav('media');await enterM(w.repo_id);const s=$('#mw-state');if(s)s.value='ready_review';loadMWorks()}}));
- (g.works||[]).slice(0,30).forEach(w=>items.push({line:'goods',title:w.title||w.topic||w.id,sub:'货已打包定价，待确认上架',go:async()=>{nav('goods');await enterG(w.repo_id);const s=$('#gw-state');if(s)s.value='reviewed';loadGWorks()}}));
- _INBOX={t:now,items};updateBadges(items.length);
+  if(x.stage==='seed_review')items.push({line:'novel',key:'n:'+x.book_id,stage:x.stage,book:x,title:'《'+x.title+'》',sub:'前三章写好了，等主编过目'});
+  else if(x.stage==='awaiting_confirm')items.push({line:'novel',key:'n:'+x.book_id,stage:x.stage,book:x,title:'《'+x.title+'》',sub:'本批 '+((x.chapters||[]).filter(c=>!c.archived).length||1)+' 章写好了，待确认归档'});
+  else if(x.stage==='awaiting_direction')items.push({line:'novel',key:'n:'+x.book_id,stage:x.stage,book:x,title:'《'+x.title+'》',sub:'下一批剧情等你指路'});});
+ (m.works||[]).slice(0,30).forEach(w=>items.push({line:'media',key:'m:'+w.work_id,work:w,title:w.title||w.work_id,sub:'搬运改写完，待验收放行'}));
+ (g.works||[]).slice(0,30).forEach(w=>items.push({line:'goods',key:'g:'+w.id,work:w,title:w.title||w.topic||w.id,sub:'货已打包定价，待确认上架'}));
+ _INBOX={t:now,items,archived:(b.books||[]).filter(x=>x.stage==='archived')};updateBadges(items.length);
  return items}
 function updateBadges(n){['nv-cnt','ib-cnt','bb-cnt'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=n>99?'99+':n;el.classList.toggle('zero',!n)}})}
+const RV_EXP={},RV_DATA={};let RV_CH={};
+const LINE_ZI={novel:'书',media:'播',goods:'货'};
+const LINE_TXT={novel:'小说工厂',media:'搬运引擎',goods:'自动售货机'};
+const LINE_CLS={novel:'v',media:'o',goods:'t'};
+const kid=k=>String(k).replace(/:/g,'_');
+function rvFind(key){return _INBOX.items.find(x=>x.key===key)}
 async function renderReview(){
  const box=$('#rv-list');skel(box,3);
  const items=await refreshInbox(true);
- if(!items.length){box.innerHTML='<div class="empty"><span class="big">现在没有等你拍板的事</span>机器都在安静干活。去各内容线转转，有产出会自动送到这里。</div>';return}
- box.innerHTML='<div style="display:flex;flex-direction:column;gap:10px">'+items.map((it,i)=>
-  '<div class="rv-item rise" style="animation-delay:'+Math.min(i*26,340)+'ms" data-i="'+i+'">'+
-  '<div class="rv-zi '+it.line+'">'+(it.line==='novel'?'书':it.line==='media'?'播':'货')+'</div>'+
+ const archived=_INBOX.archived||[];
+ if(!items.length&&!archived.length){box.innerHTML='<div class="empty"><span class="big">现在没有等你拍板的事</span>机器都在安静干活。有产出会自动送到这里。</div>';return}
+ let h='<div style="display:flex;flex-direction:column;gap:10px">';
+ items.forEach((it,i)=>{const exp=!!RV_EXP[it.key];
+  h+='<div class="rv-card rise" style="animation-delay:'+Math.min(i*26,340)+'ms">'+
+  '<div class="rv-head" data-k="'+esc(it.key)+'">'+
+  '<div class="rv-zi '+it.line+'">'+LINE_ZI[it.line]+'</div>'+
   '<div style="min-width:0;flex:1"><div class="tt">'+esc(it.title)+'</div><div class="ss">'+esc(it.sub)+'</div></div>'+
-  '<span class="tag '+(it.line==='novel'?'v':it.line==='media'?'o':'t')+'">'+(it.line==='novel'?'小说工厂':it.line==='media'?'搬运引擎':'自动售货机')+'</span>'+
-  '<button class="btn sm pri">去处理</button></div>').join('')+'</div>';
- Array.from(box.querySelectorAll('.rv-item')).forEach(el=>el.onclick=()=>items[+el.dataset.i].go())}
+  '<span class="tag '+LINE_CLS[it.line]+'">'+LINE_TXT[it.line]+'</span>'+
+  '<button class="btn sm ghost" tabindex="-1">'+(exp?'收起 ▴':'展开 ▾')+'</button></div>'+
+  (exp?'<div class="rv-body" id="rvb-'+kid(it.key)+'"><div class="skel"></div></div>':'')+
+  '</div>'});
+ h+='</div>';
+ if(archived.length){
+  h+='<div class="hr"></div><div style="font:800 12px var(--serif);color:var(--ink3);letter-spacing:3px;padding:2px 2px 8px">已完结 · 挑个平台直接变现</div><div style="display:flex;flex-direction:column;gap:10px">';
+  archived.forEach((b,i)=>{const ak=(kid(b.book_id)||('b'+i))+'_'+i;
+   h+='<div class="rv-card"><div class="rv-head" style="cursor:default">'+
+   '<div class="rv-zi novel">完</div>'+
+   '<div style="min-width:0;flex:1"><div class="tt">《'+esc(b.title)+'》</div><div class="ss">'+(b.chapters||[]).length+' 章已完结入库 · 一键改成投稿版 / 图文 / 视频</div></div>'+
+   '<span class="tag g">可变现</span></div>'+
+   '<div class="rv-body" style="display:block"><div class="rv-set">'+
+   '<span class="rl">平台</span><select id="rv-ap-'+ak+'"><option value="zhihu">知乎盐选（分成最高）</option><option value="fanqie">番茄连载</option><option value="baijiahao">百家号拆文</option><option value="gzh">公众号图文</option></select>'+
+   '<button class="btn sm pri" data-exp1="'+esc(b.book_id)+'" data-src="#rv-ap-'+ak+'">改写投稿版</button>'+
+   '<button class="btn sm" data-art1="'+esc(b.book_id)+'">写一篇图文</button>'+
+   '<button class="btn sm" data-vid1="'+esc(b.book_id)+'">拆分镜出片</button>'+
+   '<button class="btn sm ghost" data-go="'+esc(b.book_id)+'">去书页</button></div></div></div>'});
+  h+='</div>'}
+ box.innerHTML=h;
+ bindRv()}
+function bindRv(){
+ $$('#rv-list .rv-head[data-k]').forEach(el=>el.onclick=()=>{
+  const k=el.dataset.k;RV_EXP[k]=!RV_EXP[k];renderReview();
+  if(RV_EXP[k])setTimeout(()=>rvLoad(k),30)});
+ $$('#rv-list [data-exp1]').forEach(b=>b.onclick=()=>rvExportBook(b.dataset.exp1,'channels','adapt',{to:$(b.dataset.src).value}));
+ $$('#rv-list [data-art1]').forEach(b=>b.onclick=()=>rvExportBook(b.dataset.art1,'articles','',{platform:'baijiahao',mode:'story'}));
+ $$('#rv-list [data-vid1]').forEach(b=>b.onclick=()=>rvExportBook(b.dataset.vid1,'narrative','',{scenes:8}));
+ $$('#rv-list [data-go]').forEach(b=>b.onclick=()=>enterN(b.dataset.go))}
+async function rvLoad(key){const el=document.getElementById('rvb-'+kid(key));if(!el)return;
+ const it=rvFind(key);if(!it)return;
+ if(it.line==='novel')rvNovel(el,it);else if(it.line==='media')rvMedia(el,it);else rvGoods(el,it)}
+/* —— 小说：批次章节预览 + 按阶段终点操作 —— */
+function rvNovel(el,it){
+ const b=it.book;const bid=b.book_id;
+ let batch=(b.chapters||[]).filter(c=>!c.archived&&c.status!=='pending');
+ if(!batch.length)batch=(b.chapters||[]).slice(-3);
+ let acts='';
+ if(it.stage==='seed_review')acts='<button class="btn pri" data-a="approve">通过，继续写</button><button class="btn red" data-a="reject">退回重写</button>';
+ else if(it.stage==='awaiting_confirm')acts='<button class="btn pri" data-a="approve">本批通过，归档</button>';
+ else if(it.stage==='awaiting_direction')acts='<button class="btn pri" data-dir="1">按这个走向写</button><button class="btn" data-a="finish">完结入库</button>';
+ el.innerHTML=
+  '<div class="rv-chrow">'+batch.map(c=>'<button class="rv-chip'+(RV_CH[key2(it)]===c.no?' on':'')+'" data-ch="'+c.no+'">第'+c.no+'章 · '+esc(c.title)+(c.words?(' · '+c.words+'字'):'')+'</button>').join('')+'</div>'+
+  '<div class="rv-prev" id="rvp-'+kid(it.key)+'"><span class="hint">点上面的章节，这里直接看正文</span></div>'+
+  (it.stage==='awaiting_direction'?'<textarea class="fin rv-dir" id="rvd-'+kid(it.key)+'" rows="2" placeholder="下一批走向，大白话几句话：例如 林默查明真相，沈青倒戈帮他，结尾钟楼被围堵"></textarea><div class="rv-set" style="margin-top:6px"><span class="rl">本批章数（留空=默认）</span><input type="number" id="rvn-'+kid(it.key)+'" style="width:80px;padding:7px 10px;border:1px solid var(--line2);border-radius:8px"></div>':'')+
+  '<div class="rv-acts">'+acts+'<span style="flex:1"></span><button class="btn sm ghost" data-rd="1">打开书页</button></div>';
+ function key2(it){return it.key}
+ el.querySelectorAll('.rv-chip').forEach(ch=>ch.onclick=async()=>{
+  el.querySelectorAll('.rv-chip').forEach(x=>x.classList.remove('on'));ch.classList.add('on');RV_CH[it.key]=+ch.dataset.ch;
+  const p=document.getElementById('rvp-'+kid(it.key));
+  p.innerHTML='<div class="skel" style="height:40px"></div>';
+  const r=await api('/api/books/'+encodeURIComponent(bid)+'/chapter/'+ch.dataset.ch).catch(()=>null);
+  p.innerHTML=(r&&(r.final||r.text))?'<div style="font-size:13.5px;line-height:1.95;white-space:pre-wrap;font-family:var(--serif)">'+esc(r.final||r.text)+'</div>':'<span class="hint">'+((r&&r.error)||'读取失败')+'</span>'});
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+  const r=await api('/api/books/'+encodeURIComponent(bid)+'/'+b.dataset.a,'POST',{}).catch(e=>({error:String(e)}));
+  toast(r.ok?'已处理，机器继续':'('+(r.msg||r.error||'失败')+')',r.ok?'ok':'err');refreshInbox(true).then(()=>{renderReview();if(document.querySelector('#v-dash.on'))dashInbox()})});
+ el.querySelectorAll('[data-dir]').forEach(b=>b.onclick=async()=>{
+  const t=gv('rvd-'+kid(it.key));if(!t){toast('先写几句走向，机器才知道往哪写','err');return}
+  const r=await api('/api/books/'+encodeURIComponent(bid)+'/direction','POST',{text:t,n:parseInt(gv('rvn-'+kid(it.key)))||undefined}).catch(e=>({error:String(e)}));
+  toast(r.ok?'本批生成已启动':'('+(r.error||r.msg||'失败')+')',r.ok?'ok':'err');refreshInbox(true).then(()=>{renderReview();if(document.querySelector('#v-dash.on'))dashInbox()})});
+ el.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{NB.cur=bid;openRead()})}
+/* —— 搬运：文案预览 + 放行 / 发布 / 淘汰 —— */
+async function rvMedia(el,it){
+ const w=it.work;const wid=w.work_id;
+ const d=await api('/api/media/work/'+encodeURIComponent(wid)).catch(()=>null);
+ const cp=(d&&d.copy)||{};const body=cp.body||cp.text||cp.content||'';
+ el.innerHTML=
+  '<div class="rv-gwrap">'+
+  (w.thumb?'<img class="rv-thumb" src="api/media/work/'+encodeURIComponent(wid)+'/thumb" loading="lazy">':'')+
+  '<div style="min-width:0;flex:1"><b>'+(cp.title?esc(cp.title):esc(w.title||wid))+'</b>'+
+  '<div class="hint" style="margin:3px 0">@'+esc(w.uploader||'?')+(w.duration?(' · '+w.duration+'s'):'')+' · '+mState(w.state)+'</div>'+
+  '<div class="rv-prevtxt">'+esc(body.slice(0,400))+(body.length>400?'…':'')+'</div>'+
+  ((cp.tags||[]).length?'<div style="margin-top:6px">'+cp.tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join(' ')+'</div>':'')+
+  '</div></div>'+
+  '<div class="rv-acts">'+
+  '<button class="btn pri" data-a="autopub">✓ 放行并发布</button>'+
+  '<button class="btn" data-a="queue">只放行进队列</button>'+
+  '<button class="btn red" data-a="reject">淘汰</button>'+
+  '<span style="flex:1"></span><span class="hint">发布走本机代理（自动上传+定时发布）</span></div>';
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+  const r=await api('/api/media/action','POST',{action:b.dataset.a,work_ids:[wid]}).catch(e=>({error:String(e)}));
+  toast(r.ok?(r.msg||'完成'):(r.error||'失败'),r.ok?'ok':'err');refreshInbox(true).then(()=>{renderReview();if(document.querySelector('#v-dash.on'))dashInbox()})})}
+/* —— 货物：商品卡预览 + 改挂价选平台 + 上架 —— */
+async function rvGoods(el,it){
+ const gid=it.work.id;
+ const w=await api('/api/goods/work/'+encodeURIComponent(gid)).catch(()=>null);
+ if(!w||w.error){el.innerHTML='<span class="hint">'+((w&&w.error)||'读取失败')+'</span>';return}
+ const meta=w.meta||{},pr=w.product||{},xy=pr.xianyu||{},note=w.note||{},tiers=pr.pricing||[];
+ let pt=tiers.find(t=>String(t.label||t.name||'').indexOf('利润')>=0);
+ const price=pt?pt.price:(tiers.length>1?tiers[1].price:(tiers.length?tiers[0].price:9.9));
+ RV_DATA[it.key]={price};
+ const k=kid(it.key);
+ const TL=['引流款','利润款','全集款'];
+ el.innerHTML=
+  '<div class="rv-gwrap">'+
+  '<img class="rv-thumb" src="/api/goods/work/'+encodeURIComponent(gid)+'/file/package/cover.png" onerror="this.style.display=\'none\'">'+
+  '<div style="min-width:0;flex:1"><b>'+esc(xy.title||meta.topic||gid)+'</b>'+
+  '<div class="rv-prevtxt" style="margin-top:4px">'+esc((xy.desc||'').slice(0,220))+((xy.desc||'').length>220?'…':'')+'</div>'+
+  '<div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">'+tiers.map((t,i)=>'<span class="tag'+(t===pt?' t':'')+'">'+esc(String(t.label||t.name||TL[i]||('档位'+(i+1))))+' ¥'+esc(String(t.price!=null?t.price:'—'))+'</span>').join('')+'</div>'+
+  (note.title?'<div class="hint" style="margin-top:6px">引流笔记：'+esc(note.title)+'</div>':'')+
+  '</div></div>'+
+  ((w.deliverable)?'<details style="margin-top:9px"><summary class="hint" style="cursor:pointer">买家拿到手的内容（前 300 字）</summary><pre class="logstrip" style="display:block;max-height:150px;margin-top:6px">'+esc(String(w.deliverable).slice(0,300))+'</pre></details>':'')+
+  '<div class="hr" style="margin:10px 0"></div>'+
+  '<div class="rv-set"><span class="rl">挂价 ¥</span><input type="number" id="rvp-'+k+'" value="'+esc(String(price))+'" step="0.1" min="0.5">'+
+  '<span class="rl">平台</span><select id="rvs-'+k+'"><option value="xianyu">闲鱼（已开通）</option><option disabled>淘宝（预留）</option><option disabled>小红书店铺（预留）</option></select></div>'+
+  '<div class="rv-acts"><button class="btn pri" data-list="1">🚀 上架</button><button class="btn" data-det="1">看完整详情</button><span style="flex:1"></span><span class="hint">买家付款后自动发货</span></div>';
+ el.querySelectorAll('[data-list]').forEach(b=>b.onclick=async()=>{
+  const p=parseFloat(gv('rvp-'+k))||price;
+  const plat=gv('rvs-'+k)||'xianyu';
+  if(plat!=='xianyu'){toast('该平台还没开通，先选闲鱼','err');return}
+  if(!confirm('上架到闲鱼？\n挂价 ¥'+p+'\n买家付款后自动发货'))return;
+  const r=await api('/api/goods/action','POST',{action:'xianyu-list',gid,price:p}).catch(e=>({error:String(e)}));
+  toast(r.ok?'上架已启动（约 1 分钟）':(r.error||'失败'),r.ok?'ok':'err');
+  refreshInbox(true).then(()=>{renderReview();if(document.querySelector('#v-dash.on'))dashInbox()})});
+ el.querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openGWork(gid))}
+/* —— 已完结书：出口任务 —— */
+async function rvExportBook(bid,target,cmd,extra){
+ const r=await api('/api/monetize/action-novel','POST',Object.assign({book_id:bid,target,cmd:cmd||''},extra||{})).catch(e=>({error:String(e)}));
+ toast(r.msg||r.error,r.ok?'ok':'err');
+ const lc=document.getElementById('rv-logcard');if(lc)lc.style.display='';
+ mTickLog('rv-run','rv-log')}
 async function dashInbox(){
  const box=$('#d-inbox');if(!box)return;
  const items=await refreshInbox(false);
