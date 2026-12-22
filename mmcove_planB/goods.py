@@ -66,8 +66,17 @@ STATES = ["sourced", "vetted", "blocked", "productized", "reviewed", "rejected",
           "listed", "selling"]
 
 
+_LOGF = None          # 机器人模式下的日志文件句柄（P 双写）
+
+
 def P(msg=""):
     print(msg, flush=True)
+    if _LOGF:
+        try:
+            _LOGF.write(str(msg) + "\n")
+            _LOGF.flush()
+        except Exception:
+            pass
 
 
 def deep_merge(base, over):
@@ -1290,6 +1299,50 @@ def load_deliveries() -> dict:
     return {}
 
 
+# ---------------------------------------------------------------- 发货机器人配置（meta.bot）
+
+def load_bot_cfg(gid: str) -> dict:
+    m = load_meta(gid)
+    bot = m.get("bot") or {}
+    return {"enabled": bool(bot.get("enabled", True)),
+            "auto_reply": str(bot.get("auto_reply") or ""),
+            "delivery_text": str((m.get("delivery") or {}).get("text") or "")}
+
+
+def save_bot_cfg(gid: str, enabled=None, auto_reply=None, delivery_text=None) -> dict:
+    """UI 保存入口：改 meta.bot（自动回复/开关）与 meta.delivery.text（发货内容）。"""
+    m = load_meta(gid)
+    bot = dict(m.get("bot") or {})
+    if enabled is not None:
+        bot["enabled"] = bool(enabled)
+    if auto_reply is not None:
+        bot["auto_reply"] = str(auto_reply).strip()
+    m["bot"] = bot
+    if delivery_text is not None and str(delivery_text).strip():
+        d = dict(m.get("delivery") or {})
+        d["text"] = str(delivery_text).strip()
+        d.setdefault("mode", "im_direct")
+        m["delivery"] = d
+    save_meta(gid, m)
+    return load_bot_cfg(gid)
+
+
+def load_replied() -> dict:
+    f = STORE / "_bot_replied.json"
+    if f.exists():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def save_replied(d: dict):
+    STORE.mkdir(parents=True, exist_ok=True)
+    (STORE / "_bot_replied.json").write_text(
+        json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def save_deliveries(d: dict):
     LEDGER_F.parent.mkdir(parents=True, exist_ok=True)
     DELIVERY_F.write_text(json.dumps(d, ensure_ascii=False, indent=2),
@@ -1321,6 +1374,8 @@ def _deliver_one(meta_by_item: dict, o: dict, cookie: str, dv: dict) -> str:
     if rec and rec.get("stage") == "confirmed":
         return "skip"
     gmeta = load_meta(gid)
+    if (gmeta.get("bot") or {}).get("enabled") is False:
+        return f"[{gid}] 机器人开关已关，跳过自动发货"
     text = (gmeta.get("delivery") or {}).get("text", "")
     if not rec:
         if not text:
@@ -1353,10 +1408,64 @@ def _deliver_one(meta_by_item: dict, o: dict, cookie: str, dv: dict) -> str:
 
 
 def cmd_orders(args, cfg):
-    """订单轮询 + 自动发货（幂等两步：先发内容落记录 → 再确认发货）。"""
+    """发货机器人：订单轮询 + 自动发货（幂等两步）+ IM 监听自动回复。
+    发货内容 = meta.delivery.text；自动回复话术 = meta.bot.auto_reply；
+    meta.bot.enabled=False 可单独停用某件货（UI「发货机器人」面板可视化配置）。"""
     import fish
+    global _LOGF
+    logf = STORE / "_bot.log"
+    STORE.mkdir(parents=True, exist_ok=True)
+    _LOGF = open(logf, "a", encoding="utf-8")
+    P(f"\n===== 发货机器人启动 {time.strftime('%F %T')} =====")
     cookie = fish.load_session()
     dv = load_deliveries()
+
+    # ---- IM 监听线程：买家咨询 → 按货物配置自动回复（每会话 6h 防重） ----
+    def _on_msg(sender, text, item_id, order_id, cid):
+        try:
+            gid = None
+            for g in all_gids():
+                iid = (load_meta(g).get("listings", {}).get("xianyu") or {}).get("item_id")
+                if iid and str(iid) == str(item_id):
+                    gid = g
+                    break
+            if not gid:
+                return
+            bc = load_bot_cfg(gid)
+            reply = bc["auto_reply"]
+            if not bc["enabled"] or not reply:
+                return
+            me = str(fish.self_uid(cookie) or "")
+            key = "|".join(sorted([str(sender), me]) + [str(item_id)])
+            rep = load_replied()
+            now = time.time()
+            if now - rep.get(key, 0) < 6 * 3600:
+                return
+            rep[key] = now
+            save_replied({k: v for k, v in rep.items() if now - v < 48 * 3600})
+            P(f"[IM] 咨询 {sender}「{text[:30]}」→ 自动回复（{gid}）")
+            fish.im_send_text(cookie, buyer_id=str(sender), item_id=str(item_id),
+                              order_id=str(order_id or "chat"), text=reply,
+                              msg_uuid=str(uuid.uuid5(uuid.NAMESPACE_URL,
+                                       "planb-autoreply-" + key + str(int(now // 3600)))))
+        except Exception as e:
+            P(f"[IM] 自动回复出错: {e}")
+
+    if getattr(args, "im", True):
+        import threading
+        def _listen():
+            while True:
+                try:
+                    fish.im_listen(cookie, _on_msg)
+                except KeyboardInterrupt:
+                    return
+                except Exception as e:
+                    P(f"[IM] 监听线程异常: {e}")
+                    time.sleep(10)
+        threading.Thread(target=_listen, daemon=True).start()
+    else:
+        P("[IM] 监听未启用（--no-im）")
+
     rounds = 0
     while True:
         rounds += 1
@@ -1659,9 +1768,11 @@ def main():
     s.add_argument("--code", default="", help="提取码")
     s.set_defaults(fn=cmd_link)
 
-    s = sub.add_parser("orders", help="订单轮询+自动发货（幂等两步）")
+    s = sub.add_parser("orders", help="发货机器人：订单轮询+自动发货+IM自动回复")
     s.add_argument("--loop", nargs="?", const=120, default=0, type=int,
                    metavar="秒", help="常驻轮询（默认 120s 间隔，如 --loop 300；Ctrl+C 停止）")
+    s.add_argument("--no-im", dest="im", action="store_false",
+                   help="关掉 IM 监听自动回复（只扫单发货）")
     s.set_defaults(fn=cmd_orders)
 
     s = sub.add_parser("fulfill", help="自动发货配置指引")

@@ -549,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._goods_list(qs.get("state", [""])[0], qs.get("repo", [""])[0])
             elif path == "/api/goods/ledger":
                 self._goods_ledger()
+            elif path == "/api/goods/bot":
+                self._goods_bot_status()
             elif path == "/api/goods/log":
                 qs = parse_qs(u.query)
                 self._goods_log(int(qs.get("offset", ["0"])[0]))
@@ -634,6 +636,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._goods_new(self._body())
             elif path == "/api/goods/action":
                 self._goods_action(self._body())
+            elif path == "/api/goods/bot-save":
+                self._goods_bot_save(self._body())
             elif path == "/api/monetize/action":
                 self._monetize_action(self._body())
             elif path == "/api/monetize/referral-save":
@@ -1840,6 +1844,56 @@ class Handler(BaseHTTPRequestHandler):
                     "deliveries": dict(list(dv.items())[-30:]),
                     "running": goods_running()})
 
+    def _goods_bot_status(self):
+        """发货机器人面板数据：服务状态 + 各在售货配置 + 日志尾 + 最近发货。"""
+        import platform
+        svc = "unknown"
+        if platform.system() == "Linux":
+            try:
+                r = subprocess.run(["systemctl", "is-active", "planb-goods-bot"],
+                                   capture_output=True, text=True, timeout=5)
+                svc = (r.stdout or "").strip() or "unknown"
+            except Exception:
+                pass
+        log = []
+        logf = goods.STORE / "_bot.log"
+        if logf.exists():
+            try:
+                log = logf.read_text(encoding="utf-8", errors="replace").splitlines()[-60:]
+            except Exception:
+                pass
+        out = []
+        for gid in goods.all_gids():
+            try:
+                m = goods.load_meta(gid)
+            except SystemExit:
+                continue
+            xl = (m.get("listings") or {}).get("xianyu") or {}
+            if m.get("state") not in ("listed", "selling") and not (xl.get("item_id") or xl.get("url")):
+                continue
+            out.append({"gid": gid, "title": m.get("topic") or gid,
+                        "price": xl.get("price"), "url": xl.get("url"),
+                        "item_id": xl.get("item_id"),
+                        "cfg": goods.load_bot_cfg(gid)})
+        dv = goods.load_deliveries()
+        recent = sorted(dv.items(), key=lambda x: x[1].get("t", ""))[-8:]
+        self._json({"service": svc, "log": log, "goods": out,
+                    "deliveries": [dict(order=k, **v) for k, v in recent]})
+
+    def _goods_bot_save(self, body: dict):
+        gid = (body.get("gid") or "").strip()
+        if not gid:
+            self._json({"error": "缺少 gid"}, 400)
+            return
+        try:
+            cfg = goods.save_bot_cfg(gid, enabled=body.get("enabled"),
+                                     auto_reply=body.get("auto_reply"),
+                                     delivery_text=body.get("delivery_text"))
+        except SystemExit:
+            self._json({"error": "货物不存在"}, 404)
+            return
+        self._json({"ok": True, "msg": "机器人配置已保存，下一轮扫单生效", "cfg": cfg})
+
     def _goods_log(self, offset: int):
         f = _goods_log_file()
         txt = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
@@ -2479,6 +2533,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
   <button class="nv" data-v="monetize"><span class="zi">帐</span>变现中心</button>
   <button class="nv" data-v="refline"><span class="zi">荐</span>拉新流水线</button>
   <button class="nv" data-v="ledger"><span class="zi">流</span>台账</button>
+  <button class="nv" data-v="bot"><span class="zi">发</span>发货机器人</button>
   <div class="ng">底 座</div>
   <button class="nv" data-v="skillib"><span class="zi">术</span>SKILL 库</button>
   <button class="nv" data-v="tasks"><span class="zi">程</span>任务调度</button>
@@ -2742,6 +2797,20 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
    <div class="cb" style="padding-top:6px"><div id="lg-deliv" class="hint">加载中…</div></div></div>
  </section>
 
+ <!-- ============ 发货机器人 ============ -->
+ <section class="view" id="v-bot">
+  <div class="card"><div class="ch"><span class="t">发货机器人</span><span class="s">买家付款自动发货 · 买家咨询自动回复 · 服务器 24h 常驻</span><span class="sp"></span>
+   <span class="pill" id="bot-svc"><span class="dot y"></span>读取中…</span></div>
+   <div class="cb">
+    <div class="guide"><span><b>怎么用</b> 货在验收台上架后自动出现在下面；填好发货内容和自动回复话术保存即可，机器人下一轮自动生效</span></div>
+    <div id="bot-goods"></div>
+   </div></div>
+  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">最近发货</span><span class="s">付款 → 发内容 → 确认发货，全自动</span></div>
+   <div class="cb" id="bot-deliv"></div></div>
+  <div class="card" style="margin-top:14px"><div class="ch"><span class="t">机器人日志</span><span class="sp"></span><button class="btn sm ghost" onclick="loadBot()">刷新</button></div>
+   <div class="cb"><pre class="logstrip" id="bot-log" style="max-height:220px">暂无日志</pre></div></div>
+ </section>
+
  </div>
 </div>
 
@@ -2876,6 +2945,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
   <button class="nv" data-v="monetize"><span class="zi">帐</span>变现中心</button>
   <button class="nv" data-v="refline"><span class="zi">荐</span>拉新流水线</button>
   <button class="nv" data-v="ledger"><span class="zi">流</span>台账</button>
+  <button class="nv" data-v="bot"><span class="zi">发</span>发货机器人</button>
   <div class="ng">底 座</div>
   <button class="nv" data-v="skillib"><span class="zi">术</span>SKILL 库</button>
   <button class="nv" data-v="tasks"><span class="zi">程</span>任务调度</button>
@@ -2914,13 +2984,13 @@ const MEDIA_TXT={collected:'已采集',ready_review:'待验收',approved:'已放
 const GOODS_TXT={sourced:'已选品',vetted:'已评估',productized:'已打包',reviewed:'待上架',listed:'已上架',selling:'在售',fulfilled:'已售出',blocked:'已冻结'};
 const mTag=s=>s==='published'||s==='listed'||s==='selling'||s==='fulfilled'?'g':(s==='ready_review'||s==='reviewed'||s==='ready_publish_manual'||s==='queued'||s==='publishing')?'w':(s==='collect_failed'||s==='rejected'||s==='blocked')?'r':'';
 const mState=s=>MEDIA_TXT[s]||s, gState=s=>GOODS_TXT[s]||s;
-const TITLES={dash:'工作台',review:'验收台',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',bookline:'书单工厂',refline:'拉新流水线',monetize:'变现中心',skillib:'SKILL 库',tasks:'任务调度',accts:'账号 · 登录态',ledger:'台账'};
+const TITLES={dash:'工作台',review:'验收台',novel:'小说工厂',media:'搬运引擎',goods:'自动售货机',bookline:'书单工厂',refline:'拉新流水线',monetize:'变现中心',skillib:'SKILL 库',tasks:'任务调度',accts:'账号 · 登录态',ledger:'台账',bot:'发货机器人'};
 function nav(v){$$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
  $$('.bn[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
  closeModal('m-nav');
  $$('.view').forEach(x=>x.classList.remove('on'));$('#v-'+v).classList.add('on');
  $('#pt').textContent=TITLES[v]||v;window.scrollTo({top:0,behavior:'smooth'});
- if(v==='dash')loadDash();if(v==='review')renderReview();if(v==='skillib')loadSlib();if(v==='ledger')loadLedger();
+ if(v==='dash')loadDash();if(v==='review')renderReview();if(v==='skillib')loadSlib();if(v==='ledger')loadLedger();if(v==='bot')loadBot();
  if(v==='tasks')loadTasks();if(v==='accts')loadAccts();
  if(v==='bookline')loadBookline();if(v==='refline')loadRefline();
  if(v==='monetize')loadMonetize()}
@@ -3591,6 +3661,42 @@ async function gskillSave(){const s=GSK.list[GSK.cur];if(!s)return;
  toast(r.ok?'已保存货柜副本':(r.error||'失败'),r.ok?'ok':'err')}
 async function gskillSync(){const r=await api('/api/goods/skill-ops','POST',{op:'sync',repo:GB.repo});toast(r.ok?'已同步':(r.error||'失败'),r.ok?'ok':'err');loadGSkills()}
 async function gskillFollow(){const r=await api('/api/goods/skill-ops','POST',{op:'follow',repo:GB.repo});toast(r.ok?'已恢复跟随全局':(r.error||'失败'),r.ok?'ok':'err');loadGSkills()}
+
+/* ============ 发货机器人 ============ */
+async function loadBot(){
+ const box=$('#bot-goods');if(!box)return;skel(box,2);
+ const d=await api('/api/goods/bot').catch(()=>null);
+ if(!d||d.error){box.innerHTML='<span class="hint">'+((d&&d.error)||'读取失败')+'</span>';return}
+ const svc=$('#bot-svc');
+ svc.innerHTML=d.service==='active'?'<span class="dot g"></span> 运行中（服务器常驻）':
+  d.service==='unknown'?'<span class="dot y"></span> 本地模式（服务器上看运行状态）':
+  '<span class="dot y"></span> 未运行';
+ const lg=$('#bot-log');lg.textContent=(d.log||[]).slice(-25).join('\n')||'暂无日志——机器人安静待命中';
+ window._BOTG=d.goods||[];
+ box.innerHTML=window._BOTG.length?window._BOTG.map((g,i)=>{const k='bg'+i;
+  return '<div class="card lift" style="margin-bottom:12px"><div class="ch"><span class="t">'+esc(g.title)+'</span>'+
+   (g.price?'<span class="tag t">¥'+esc(String(g.price))+'</span>':'')+
+   (g.url?'<a class="btn sm ghost" href="'+esc(g.url)+'" target="_blank">在架 ↗</a>':'')+
+   '<span class="sp"></span>'+
+   '<label style="font-size:12px;color:var(--ink2);display:flex;gap:7px;align-items:center;cursor:pointer"><input type="checkbox" id="bt-on-'+k+'" '+(g.cfg.enabled?'checked':'')+'> 启用自动发货</label></div>'+
+   '<div class="cb">'+
+   '<label class="fl" style="margin-top:0">发货内容（买家付款后自动发到聊天）</label>'+
+   '<textarea class="fin" id="bt-dv-'+k+'" rows="4" spellcheck="false">'+esc(g.cfg.delivery_text)+'</textarea>'+
+   '<label class="fl">自动回复（买家咨询时自动回 · 每个会话 6 小时至多一次）</label>'+
+   '<textarea class="fin" id="bt-ar-'+k+'" rows="2" spellcheck="false" placeholder="例：拍下后机器人秒发全部内容到聊天里；有问题直接留言，看到就回～">'+esc(g.cfg.auto_reply)+'</textarea>'+
+   '<div class="btns" style="margin-top:8px"><button class="btn sm pri" onclick="saveBotCfg('+i+')">保存配置</button><span class="hint" style="align-self:center">保存后下一轮扫单生效（≤2 分钟）</span></div>'+
+   '</div></div>'}).join(''):
+  '<div class="empty"><span class="big">还没有在售货物</span>货在验收台上架后会自动出现在这里，回来填发货内容和自动回复就行。</div>';
+ const dl=$('#bot-deliv');
+ dl.innerHTML=(d.deliveries||[]).slice().reverse().map(x=>'<div style="display:flex;gap:8px;padding:5px 0;font-size:12.5px;align-items:center"><span class="code">'+esc(x.order)+'</span><span class="hint" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.t||'')+' · '+esc(x.gid||'')+'</span><span class="tag '+(x.stage==='confirmed'?'g':x.stage==='sent'?'w':'b')+'">'+(x.stage==='confirmed'?'已发货确认':x.stage==='sent'?'内容已发':'处理中')+'</span></div>').join('')||'<span class="hint">暂无发货记录——有订单成交会自动出现在这里</span>'}
+async function saveBotCfg(i){
+ const g=window._BOTG[i];if(!g)return;const k='bg'+i;
+ const r=await api('/api/goods/bot-save','POST',{gid:g.gid,
+  enabled:document.getElementById('bt-on-'+k).checked,
+  auto_reply:document.getElementById('bt-ar-'+k).value,
+  delivery_text:document.getElementById('bt-dv-'+k).value}).catch(e=>({error:String(e)}));
+ toast(r.ok?'已保存，机器人下一轮扫单生效':(r.error||'失败'),r.ok?'ok':'err');
+ if(r.ok)loadBot()}
 
 /* ============ SKILL 库 ============ */
 async function loadSlib(){const d=await api('/api/skills');

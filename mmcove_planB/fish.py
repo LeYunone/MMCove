@@ -478,7 +478,7 @@ def _b64_utf8(s: str) -> str:
 
 
 def im_send_text(cookie: str, buyer_id: str, item_id: str, order_id: str, text: str,
-                 chunk_tag: str = ""):
+                 chunk_tag: str = "", msg_uuid: str = ""):
     """给买家发发货文本（uuid 幂等：重试不会重复发出内容）。"""
     me = self_uid(cookie)
     if not me:
@@ -521,7 +521,7 @@ def im_send_text(cookie: str, buyer_id: str, item_id: str, order_id: str, text: 
             raise MTopError("IM 未返回会话编号")
         receivers = [str(detail.get("pairFirst") or first + "@goofish"),
                      str(detail.get("pairSecond") or second + "@goofish")]
-        msg_uuid = str(uuid.uuid5(
+        msg_uuid = msg_uuid or str(uuid.uuid5(
             uuid.NAMESPACE_URL, "planb-delivery-" + order_id + "-" + chunk_tag))
         inner = json.dumps({"contentType": 1, "text": {"text": text}},
                            ensure_ascii=False)
@@ -542,6 +542,127 @@ def im_send_text(cookie: str, buyer_id: str, item_id: str, order_id: str, text: 
             ws.close()
         except Exception:
             pass
+
+
+# ---------------------------------------------------------------- IM 监听（自动回复用）
+
+def _iter_msg_objects(obj):
+    """递归找出帧里带 content.custom 的消息对象（对协议结构变化宽容）。"""
+    if isinstance(obj, dict):
+        c = obj.get("content")
+        if isinstance(c, dict) and isinstance(c.get("custom"), dict):
+            yield obj
+        for v in obj.values():
+            yield from _iter_msg_objects(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _iter_msg_objects(v)
+
+
+def parse_sync_messages(frame_body, me_uid: str) -> list:
+    """从 /s/sync 帧里解出买家发来的文本消息。"""
+    out = []
+    me = str(me_uid or "")
+    for m in _iter_msg_objects(frame_body):
+        try:
+            sender = str(m.get("senderId") or m.get("from") or "")
+            if not sender or (me and (sender == me or sender.startswith(me + "@"))):
+                continue          # 自己发的（或系统回显）不处理
+            custom = (m.get("content") or {}).get("custom") or {}
+            data = custom.get("data")
+            if not data:
+                continue
+            try:
+                inner = json.loads(base64.b64decode(data).decode("utf-8"))
+            except Exception:
+                continue
+            text = str(((inner.get("text") or {}).get("text")) or "")
+            if not text:
+                continue
+            ext = m.get("extension") or {}
+            out.append({"sender": sender.replace("@goofish", ""),
+                        "text": text[:500],
+                        "item_id": str(ext.get("itemId") or ""),
+                        "order_id": str(ext.get("orderId") or ""),
+                        "cid": str(m.get("cid") or "")})
+        except Exception:
+            continue
+    return out
+
+
+def im_connect(cookie: str):
+    """建一条已注册的 IM 长连接（供监听/发送复用），返回 (ws, device_id)。"""
+    me = self_uid(cookie)
+    if not me:
+        raise MTopError("cookie 缺少 unb（闲鱼账号字段）")
+    device_id = str(uuid.uuid4()) + "-" + str(int(time.time() * 1000))
+    tok = mtop(cookie, "mtop.taobao.idlemessage.pc.login.token",
+               {"appKey": IM_APP_KEY, "deviceId": device_id},
+               spm="a21ybx.im.0.0")
+    access_token = str((tok.get("data") or {}).get("accessToken") or "")
+    if not access_token:
+        raise MTopError("IM 登录令牌为空")
+    import websocket as wslib
+    ws = wslib.create_connection(
+        IM_WS_URL, header={"Origin": "https://www.goofish.com", "User-Agent": IM_UA},
+        timeout=13)
+    try:
+        _ws_request(ws, "/reg", None, {
+            "cache-header": "app-key token ua wv", "app-key": IM_APP_KEY,
+            "token": access_token, "ua": IM_UA, "dt": "j",
+            "wv": "im:3,au:3,sy:6", "sync": "0,0;0;0;", "did": device_id,
+        })
+        # 拿同步状态并 ack 差异，避免连上瞬间被历史消息淹没
+        st = _ws_request(ws, "/r/SyncStatus/getState", [{"topic": "sync"}])
+        body = st.get("body")
+        if isinstance(body, dict) and body:
+            try:
+                _ws_request(ws, "/r/SyncStatus/ackDiff", [body])
+            except MTopError:
+                pass
+    except Exception:
+        try:
+            ws.close()
+        except Exception:
+            pass
+        raise
+    return ws, device_id, me
+
+
+def im_listen(cookie: str, on_message, idle_reconnect_s: int = 10):
+    """常驻监听买家消息：on_message(sender, text, item_id, order_id, cid)。
+    连接断开/出错自动重连（退避 idle_reconnect_s 秒），永不正常返回。"""
+    while True:
+        try:
+            ws, _did, me = im_connect(cookie)
+            P("[IM] 监听已连接")
+            while True:
+                ws.settimeout(None)
+                frame = ws.recv()
+                if not isinstance(frame, str):
+                    continue        # ping 等二进制协议帧
+                try:
+                    msg = json.loads(frame)
+                except json.JSONDecodeError:
+                    continue
+                if msg.get("lwp") != "/s/sync":
+                    continue
+                # 必须先应答，否则服务端不再推送
+                try:
+                    ws.send(json.dumps({"code": 200, "headers": msg.get("headers") or {}}))
+                except Exception:
+                    break
+                for m in parse_sync_messages(msg.get("body"), me):
+                    try:
+                        on_message(m["sender"], m["text"], m["item_id"], m["order_id"], m["cid"])
+                    except Exception as e:
+                        P(f"[IM] 回调出错: {e}")
+        except KeyboardInterrupt:
+            P("\n[IM] 监听已停止")
+            return
+        except Exception as e:
+            P(f"[IM] 连接断开（{e}），{idle_reconnect_s}s 后重连")
+        time.sleep(idle_reconnect_s)
 
 
 # ---------------------------------------------------------------- 登录（Playwright 扫码）
