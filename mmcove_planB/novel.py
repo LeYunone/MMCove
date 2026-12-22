@@ -392,6 +392,119 @@ def save_lib(d: Path, lib: dict):
     (d / "设定库.json").write_text(json.dumps(lib, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+# ---------------------------------------------------------------- 人工设定集（设定集.json）
+
+MANUAL_F = "设定集.json"
+
+
+def load_manual(d: Path) -> dict:
+    """主编人工填的设定集：世界观/主线补充、角色卡、设定卡、时间线。
+    与自动设定库（设定库.json）分层叠加：人工内容在 prompt 里优先级更高。"""
+    f = d / MANUAL_F
+    if f.exists():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def save_manual(d: Path, m: dict):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / MANUAL_F).write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _menabled(items) -> list:
+    return [x for x in (items or [])
+            if x.get("enabled", True) and any(str(x.get(k) or "").strip()
+                   for k in ("name", "event", "content"))]
+
+
+def fmt_manual_characters(m: dict) -> str:
+    cs = _menabled(m.get("characters"))
+    if not cs:
+        return ""
+    out = ["【人工角色卡】（主编亲自设定，优先级高于自动设定，必须遵守）"]
+    for c in cs:
+        out.append(f"◆ {c.get('name', '?')}（{c.get('role') or '角色未定'}）")
+        for k, lab in (("appearance", "外貌"), ("personality", "性格"),
+                       ("speech", "口癖/说话风格"), ("relations", "关系"),
+                       ("secret", "秘密/真实目的"), ("notes", "备注")):
+            v = str(c.get(k) or "").strip()
+            if v:
+                out.append(f"  {lab}：{v}")
+    return "\n".join(out)
+
+
+def fmt_manual_settings(m: dict) -> str:
+    ss = _menabled(m.get("settings"))
+    if not ss:
+        return ""
+    out = ["【设定卡】（主编亲自设定，属于世界观硬设定，必须遵守）"]
+    for s in ss:
+        out.append(f"◆ [{s.get('type') or '设定'}] {s.get('name', '?')}\n  {str(s.get('content', '')).strip()}")
+    return "\n".join(out)
+
+
+def fmt_manual_timeline(m: dict) -> str:
+    ts = _menabled(m.get("timeline"))
+    if not ts:
+        return ""
+    out = ["【时间线】（已定的事件先后，行文与章纲不得与之矛盾）"]
+
+    def _k(t):
+        ch = str(t.get("ch") or "0").strip() or "0"
+        return (0, "") if ch == "前" or ch == "0" else (1, ch.zfill(4)) if ch.isdigit() else (2, ch)
+    for t in sorted(ts, key=_k):
+        note = f"（注：{t.get('notes')}）" if str(t.get("notes") or "").strip() else ""
+        out.append(f"· 第{t.get('ch') or '?'}章前后｜{t.get('when') or '?'}｜{t.get('event', '')}{note}")
+    return "\n".join(out)
+
+
+def fmt_manual_all(m: dict) -> str:
+    """种子/完整人工设定块（供 01_outline 等）。"""
+    parts = []
+    w = str(m.get("worldview") or "").strip()
+    if w:
+        parts.append("【人工世界观补充】（主编设定，优先级高于一切自动设定）\n" + w)
+    parts.append(fmt_manual_settings(m))
+    parts.append(fmt_manual_characters(m))
+    parts.append(fmt_manual_timeline(m))
+    ml = str(m.get("mainline") or "").strip()
+    if ml:
+        parts.append("【人工主线补充】（主编指定的走向，规划章纲时必须体现）\n" + ml)
+    return "\n\n".join(p for p in parts if p)
+
+
+def ctx_worldview(d: Path, lib: dict) -> str:
+    base = lib.get("worldview", "")
+    m = load_manual(d)
+    parts = [fmt_manual_settings(m)]
+    w = str(m.get("worldview") or "").strip()
+    if w:
+        parts.insert(0, "【人工世界观补充】（主编设定，优先级高于自动设定）\n" + w)
+    extra = "\n\n".join(p for p in parts if p)
+    return (base + "\n\n" + extra) if extra else base
+
+
+def ctx_mainline(d: Path, lib: dict) -> str:
+    base = lib.get("mainline", "")
+    m = load_manual(d)
+    parts = []
+    ml = str(m.get("mainline") or "").strip()
+    if ml:
+        parts.append("【人工主线补充】（主编指定走向，优先级高于自动走线）\n" + ml)
+    parts.append(fmt_manual_timeline(m))
+    extra = "\n\n".join(p for p in parts if p)
+    return (base + "\n\n" + extra) if extra else base
+
+
+def ctx_characters(d: Path, lib: dict) -> str:
+    auto = fmt_characters(lib)
+    man = fmt_manual_characters(load_manual(d))
+    return (man + "\n\n" + auto) if man else auto
+
+
 def ch_file(d: Path, no: int) -> Path:
     return d / "chapters" / f"ch{no:03d}.md"
 
@@ -458,6 +571,9 @@ def run_seed(d: Path, st: dict, cfg: dict, llm: LLM):
         {"mode": "generate", "seed_text": "", "batch": cfg["novel"]["batch_size"]}
     mode = seed.get("mode", "generate")
     prompt = render(skill("01_outline.md", d), mode=mode, seed_text=seed.get("seed_text", ""))
+    _mblk = fmt_manual_all(load_manual(d))
+    if _mblk:
+        prompt += "\n\n" + _mblk
     P("[种子] 生成基础设定与前三章章纲 ...")
     outline = None
     for attempt in range(2):
@@ -529,8 +645,8 @@ def run_batch_plan(d: Path, st: dict, cfg: dict, llm: LLM):
                     direction=bj.get("direction", ""),
                     next_start_no=next_no, batch_n=n,
                     chapter_briefs=all_briefs_text(lib),
-                    characters=fmt_characters(lib), foreshadows=fmt_foreshadows(lib),
-                    worldview=lib.get("worldview", ""), mainline=lib.get("mainline", ""))
+                    characters=ctx_characters(d, lib), foreshadows=fmt_foreshadows(lib),
+                    worldview=ctx_worldview(d, lib), mainline=ctx_mainline(d, lib))
     P(f"[批次{st['batch_no']}] 规划第 {next_no}~{next_no + n - 1} 章章纲 ...")
     plan = None
     for attempt in range(2):
@@ -597,8 +713,8 @@ def process_chapter(d: Path, st: dict, cfg: dict, llm: LLM, ch: dict):
     P(f"[写作] 第 {no} 章《{ch['title']}》 ...")
     prompt = render(skill("02_writer.md", d),
                     chapter_no=no, chapter_title=ch["title"],
-                    worldview=lib["worldview"], mainline=lib["mainline"],
-                    characters=fmt_characters(lib), foreshadows=fmt_foreshadows(lib),
+                    worldview=ctx_worldview(d, lib), mainline=ctx_mainline(d, lib),
+                    characters=ctx_characters(d, lib), foreshadows=fmt_foreshadows(lib),
                     chapter_outline=chapter_outline, prev_tail=prev_tail(d, no),
                     recent_briefs=recent_briefs(lib, no),
                     words_min=w - 300, words_max=w + 500)
@@ -620,8 +736,8 @@ def process_chapter(d: Path, st: dict, cfg: dict, llm: LLM, ch: dict):
         ch["rounds"] += 1
         P(f"[评审] 第 {no} 章 · 第 {ch['rounds']} 轮 ...")
         rprompt = render(skill("03_reviewer.md", d),
-                         chapter_outline=chapter_outline, mainline=lib["mainline"],
-                         characters=fmt_characters(lib), foreshadows=fmt_foreshadows(lib),
+                         chapter_outline=chapter_outline, mainline=ctx_mainline(d, lib),
+                         characters=ctx_characters(d, lib), foreshadows=fmt_foreshadows(lib),
                          prev_tail=prev_tail(d, no), recent_briefs=recent_briefs(lib, no),
                          chapter_text=ch_file(d, no).read_text(encoding="utf-8"),
                          review_round=ch["rounds"])
@@ -652,7 +768,7 @@ def process_chapter(d: Path, st: dict, cfg: dict, llm: LLM, ch: dict):
             ch_file(d, no).read_text(encoding="utf-8"), encoding="utf-8")
         rprompt = render(skill("04_refiner.md", d),
                          chapter_no=no, chapter_title=ch["title"],
-                         characters=fmt_characters(lib),
+                         characters=ctx_characters(d, lib),
                          issues=issues_text(verdict.get("issues", [])),
                          issue_count=len(verdict.get("issues", [])),
                          chapter_text=ch_file(d, no).read_text(encoding="utf-8"),
@@ -667,7 +783,7 @@ def process_chapter(d: Path, st: dict, cfg: dict, llm: LLM, ch: dict):
     # ---- 设定库回写 ----
     cur = ch_file(d, no).read_text(encoding="utf-8")
     eprompt = render(skill("05_extract.md", d), chapter_no=no,
-                     characters=fmt_characters(lib), foreshadows=fmt_foreshadows(lib),
+                     characters=ctx_characters(d, lib), foreshadows=fmt_foreshadows(lib),
                      chapter_text=cur)
     delta = {}
     try:

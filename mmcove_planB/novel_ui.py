@@ -573,6 +573,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._book_log(path.split("/")[3], int(qs.get("offset", ["0"])[0]))
             elif path.startswith("/api/books/") and path.endswith("/digest"):
                 self._book_digest(path.split("/")[3])
+            elif path.startswith("/api/books/") and path.endswith("/manual"):
+                self._book_manual(path.split("/")[3])
             elif path.startswith("/api/books/") and path.endswith("/read"):
                 self._book_read(path.split("/")[3])
             elif path.startswith("/api/books/") and "/chapter/" in path:
@@ -650,6 +652,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._goods_skill_ops(self._body())
             elif path.startswith("/api/goods/skill/"):
                 self._goods_skill_save(unquote(path).split("/")[4], self._body())
+            elif path.startswith("/api/books/") and path.endswith("/manual-save"):
+                self._book_manual_save(path.split("/")[3], self._body())
             elif path.startswith("/api/books/"):
                 parts = path.split("/")  # /api/books/<id>/<action>
                 book_id, action = parts[3], parts[4]
@@ -745,6 +749,39 @@ class Handler(BaseHTTPRequestHandler):
         msg = start_run(book_id, False)
         self._json({"ok": True, "book_id": book_id,
                     "msg": f"已创建（{n} 个 SKILL 副本），前三章生成中：{msg}"})
+
+    # ---- 人工设定集 ----
+    def _book_manual(self, book_id: str):
+        d = STORE / book_id
+        if not (d / "state.json").exists():
+            self._json({"error": "项目不存在"}, 400)
+            return
+        lib = novel.load_lib(d)
+        self._json({"manual": novel.load_manual(d), "lib": {
+            "worldview": lib.get("worldview", ""),
+            "mainline": lib.get("mainline", ""),
+            "characters": [{"name": c.get("name"), "identity": c.get("identity", "")}
+                           for c in lib.get("characters", [])],
+            "foreshadows": [{"id": f.get("id"), "desc": f.get("description", ""),
+                             "status": f.get("status", "")} for f in lib.get("foreshadows", [])]}})
+
+    def _book_manual_save(self, book_id: str, body: dict):
+        d = STORE / book_id
+        if not (d / "state.json").exists():
+            self._json({"error": "项目不存在"}, 400)
+            return
+        m = body.get("manual")
+        if not isinstance(m, dict):
+            self._json({"error": "缺少 manual 数据"}, 400)
+            return
+        m = {k: m.get(k, "" if k in ("worldview", "mainline") else [])
+             for k in ("worldview", "mainline", "characters", "settings", "timeline")}
+        for sec in ("characters", "settings", "timeline"):
+            if not isinstance(m[sec], list):
+                m[sec] = []
+            m[sec] = [x for x in m[sec] if isinstance(x, dict)][:200]
+        novel.save_manual(d, m)
+        self._json({"ok": True, "msg": "设定集已保存，下一次生成即生效"})
 
     # ---- 前文摘要（提交走向时展示） ----
     def _book_digest(self, book_id: str):
@@ -2430,6 +2467,20 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 .skel{border-radius:8px;background:linear-gradient(100deg,#eee7d4 40%,#f6f0e0 50%,#eee7d4 60%);background-size:200% 100%;animation:sk 1.3s infinite linear;height:52px;margin-bottom:8px}
 @keyframes sk{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.skel{animation:none}}
+/* ---- 设定集编辑器 ---- */
+.nm-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--card);box-shadow:var(--sh)}
+.nm-head{display:flex;align-items:center;gap:10px;margin:16px 0 8px}
+.nm-head b{font:800 13.5px var(--serif)}
+.nm-head .hint{flex:1}
+.nm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.nm-grid .full{grid-column:1/-1}
+.nm-lab{font-size:11px;color:var(--ink3);font-weight:700;display:block;margin-bottom:3px;letter-spacing:1px}
+.nm-in{width:100%;padding:7px 10px;border:1px solid var(--line2);border-radius:7px;font-size:13px;background:var(--card);font-family:inherit}
+.nm-in:focus{outline:0;border-color:var(--seal);box-shadow:0 0 0 3px var(--seal-soft)}
+.nm-row{display:grid;grid-template-columns:64px 110px 1fr 1fr 34px;gap:8px;align-items:center;margin-bottom:8px}
+.nm-del{border:0;background:none;color:var(--ink3);font-size:15px;padding:4px;transition:color .15s}
+.nm-del:hover{color:var(--bad)}
+@media(max-width:768px){.nm-grid{grid-template-columns:1fr}.nm-row{grid-template-columns:56px 1fr 34px;grid-template-areas:"ch when x" "ev ev x" "nt nt x"}.nm-row .r-ch{grid-area:ch}.nm-row .r-when{grid-area:when}.nm-row .r-ev{grid-area:ev}.nm-row .r-nt{grid-area:nt}.nm-row .nm-del{grid-area:x}}
 /* ---- 产出列表行 ---- */
 .outrow{display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s;border-radius:6px}
 .outrow:hover{background:var(--card2)}
@@ -2579,11 +2630,13 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
    <div class="crumbs"><a onclick="exitN()">小说工厂</a><span class="sep">›</span><b class="code" id="nc-id"></b><span class="sub" id="nc-title"></span></div>
    <div class="tabs">
     <button class="tab on" data-t="works">书稿</button>
+    <button class="tab" data-t="manual">设定集</button>
     <button class="tab" data-t="out">变现出口</button>
     <button class="tab" data-t="skill">SKILL 配置</button>
     <button class="tab" data-t="conf">参数</button>
    </div>
    <div class="tp on" data-t="works" id="nv-works"></div>
+   <div class="tp" data-t="manual" id="nv-manual"></div>
    <div class="tp" data-t="out" id="nv-out"></div>
    <div class="tp" data-t="skill">
     <div class="card"><div class="ch"><span class="t">本书 SKILL 副本</span><span class="s" id="nsk-note"></span><span class="sp"></span>
@@ -3359,7 +3412,7 @@ async function enterN(id){NB.cur=id;$('#nv-list').style.display='none';$('#nv-pa
  const d=await api('/api/books');const b=(d.books||[]).find(x=>x.book_id===id);
  if(!b){exitN();return}
  $('#nc-id').textContent=id;$('#nc-title').textContent='《'+b.title+'》';
- renderNWorks(b);loadNSkills();loadNConf(b)}
+ renderNWorks(b);loadNSkills();loadNConf(b);loadNManual()}
 function exitN(){NB.cur=null;$('#nv-pane').style.display='none';$('#nv-list').style.display='';loadNList()}
 function renderNWorks(b){const id=b.book_id;let btns='';
  if(b.stage==='seed_review')btns+='<button class="btn pri" onclick="nAct(\'approve\')">通过，继续写</button><button class="btn red" onclick="nAct(\'reject\')">退回重写</button>';
@@ -3473,6 +3526,78 @@ async function nskillFollow(){const r=await api('/api/books/'+encodeURIComponent
 async function loadNConf(b){const c=await api('/api/config');const n=c.novel||{};
  const rows=[['每批章数',b.batch||(n.batch_size||3)],['每章字数',n.words_per_chapter||3000],['评审轮数上限',n.max_review_rounds||3],['模型',(c.llm&&c.llm.model)||'—'],['审核邮箱',(c.email&&c.email.smtp_host)||'（未配置）']];
  $('#nconf-kv').innerHTML=rows.map(r=>'<span class="k">'+r[0]+'</span><span class="code">'+esc(String(r[1]))+'</span>').join('')}
+/* ============ 设定集（主编案头） ============ */
+const NMAN={m:null,lib:{}};
+const NM_ROLES=['主角','重要配角','配角','反派','群像','待定'];
+const NM_TYPES=['力量体系','规则','地理','组织','道具','历史','其他'];
+function nmIn(sec,i,k,ph,full){const v=NMAN.m[sec][i][k];
+ return '<span class="'+(full?'full':'')+'"><label class="nm-lab">'+ph+'</label><input class="nm-in" value="'+esc(String(v==null?'':v))+'" oninput="nmSet(\''+sec+'\','+i+',\''+k+'\',this.value)"></span>'}
+function nmCard(head,sec,i,inner,dis){
+ return '<div class="nm-card" style="'+(dis?'opacity:.55;':'')+'">'+
+ '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'+
+ '<label style="font-size:11.5px;color:var(--ink2);display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" '+(dis?'':'checked ')+'onchange="nmToggle(\''+sec+'\','+i+',this.checked)"> 启用</label>'+
+ '<span class="hint" style="flex:1">'+head+'</span>'+
+ '<button class="nm-del" title="删除" onclick="nmDel(\''+sec+'\','+i+')">✕</button></div>'+
+ '<div class="nm-grid">'+inner+'</div></div>'}
+function renderNManual(){
+ const m=NMAN.m,lib=NMAN.lib;
+ const libsum='<details style="margin-bottom:14px"><summary class="hint" style="cursor:pointer;font-weight:800">机器设定库（AI 自动生成 · 只读参考）</summary><div class="kv" style="margin-top:10px;font-size:12.5px">'+
+  '<span class="k">世界观</span><span>'+esc(lib.worldview||'（未生成）')+'</span>'+
+  '<span class="k">主线</span><span>'+esc(lib.mainline||'（未生成）')+'</span>'+
+  '<span class="k">人物</span><span>'+esc((lib.characters||[]).map(c=>esc(c.name||'?')+'（'+esc(c.identity||'')+'）').join('、')||'（未生成）')+'</span>'+
+  '<span class="k">伏笔</span><span>'+esc((lib.foreshadows||[]).map(f=>esc(f.id||'')+' '+esc(f.desc||'')+'［'+esc(f.status||'')+'］').join('；')||'（未生成）')+'</span></div></details>';
+ let h=libsum+
+ '<div class="guide"><span><b>主编案头</b> 人工填的设定<b>优先级高于</b>机器自动设定，种子 / 章纲 / 写作 / 评审全程注入。建书后先来这里填，再点「运行」。</span></div>'+
+ '<div class="card"><div class="cb">'+
+ '<label class="nm-lab">世界观补充（世界规则、基调、独特设定——想多具体就多具体）</label>'+
+ '<textarea class="fin" rows="3" id="nm-wv" oninput="NMAN.m.worldview=this.value" placeholder="例：雨夜的城市有一家当铺，只在子时开门；收的不是钱，是人舍不得又留不住的东西…">'+esc(m.worldview||'')+'</textarea>'+
+ '<label class="nm-lab" style="margin-top:10px">主线补充（你定的故事走向、结局方向）</label>'+
+ '<textarea class="fin" rows="2" id="nm-ml" oninput="NMAN.m.mainline=this.value" placeholder="例：弟弟的记忆是最终抵押品；结局当铺关门，姐姐留在雨夜里">'+esc(m.mainline||'')+'</textarea>'+
+ '</div></div>';
+ h+='<div class="nm-head"><b>角色卡</b><span class="hint">名字 + 任何一栏，机器写作时全程遵守</span><span style="flex:1"></span><button class="btn sm pri" onclick="nmAdd(\'characters\')">＋ 添加角色</button></div>';
+ h+=m.characters.length?m.characters.map((c,i)=>nmCard('角色 '+(i+1),'characters',i,
+  nmIn('characters',i,'name','名字')+
+  '<span><label class="nm-lab">定位</label><select class="nm-in" onchange="nmSet(\'characters\','+i+',\'role\',this.value)">'+NM_ROLES.map(r=>'<option '+(c.role===r?'selected':'')+'>'+r+'</option>').join('')+'</select></span>'+
+  nmIn('characters',i,'appearance','外貌特征')+
+  nmIn('characters',i,'personality','性格')+
+  nmIn('characters',i,'speech','口癖 / 说话风格')+
+  nmIn('characters',i,'relations','与他人的关系')+
+  nmIn('characters',i,'secret','秘密 / 真实目的',1)+
+  nmIn('characters',i,'notes','备注',1),!c.enabled)).join(''):'<div class="hint" style="padding:6px 2px">还没有角色卡</div>';
+ h+='<div class="nm-head"><b>设定卡</b><span class="hint">力量体系 / 规则 / 地理 / 组织 / 道具 / 历史…</span><span style="flex:1"></span><button class="btn sm pri" onclick="nmAdd(\'settings\')">＋ 添加设定</button></div>';
+ h+=m.settings.length?m.settings.map((s,i)=>nmCard('设定 '+(i+1),'settings',i,
+  '<span><label class="nm-lab">类型</label><select class="nm-in" onchange="nmSet(\'settings\','+i+',\'type\',this.value)">'+NM_TYPES.map(t=>'<option '+(s.type===t?'selected':'')+'>'+t+'</option>').join('')+'</select></span>'+
+  nmIn('settings',i,'name','设定名')+
+  '<span class="full"><label class="nm-lab">内容</label><textarea class="fin" rows="2" oninput="nmSet(\'settings\','+i+',\'content\',this.value)" placeholder="例：当铺三不收——不收活物；不收回忆的原件；不收超过七年的债">'+esc(String(s.content||''))+'</textarea></span>',!s.enabled)).join(''):'<div class="hint" style="padding:6px 2px">还没有设定卡</div>';
+ h+='<div class="nm-head"><b>时间线</b><span class="hint">定好的事件先后，行文与章纲不得矛盾（填 0 或「前」= 开局之前）</span><span style="flex:1"></span><button class="btn sm pri" onclick="nmAdd(\'timeline\')">＋ 添加事件</button></div>';
+ h+=m.timeline.length?'<div class="nm-card">'+m.timeline.map((t,i)=>
+  '<div class="nm-row">'+
+  '<span class="r-ch"><input class="nm-in" value="'+esc(String(t.ch==null?'':t.ch))+'" placeholder="第几章" oninput="nmSet(\'timeline\','+i+',\'ch\',this.value)"></span>'+
+  '<span class="r-when"><input class="nm-in" value="'+esc(String(t.when||''))+'" placeholder="时间点" oninput="nmSet(\'timeline\','+i+',\'when\',this.value)"></span>'+
+  '<span class="r-ev"><input class="nm-in" value="'+esc(String(t.event||''))+'" placeholder="发生了什么" oninput="nmSet(\'timeline\','+i+',\'event\',this.value)"></span>'+
+  '<span class="r-nt"><input class="nm-in" value="'+esc(String(t.notes||''))+'" placeholder="备注" oninput="nmSet(\'timeline\','+i+',\'notes\',this.value)"></span>'+
+  '<button class="nm-del" onclick="nmDel(\'timeline\','+i+')">✕</button></div>').join('')+'</div>':'<div class="hint" style="padding:6px 2px">还没有时间线事件</div>';
+ h+='<div class="btns" style="margin-top:14px"><button class="btn pri" onclick="saveNManual()">保存设定集</button><span class="hint" style="align-self:center">保存后，下一次生成（种子 / 章纲 / 写作）即生效</span></div>';
+ $('#nv-manual').innerHTML=h}
+function nmSet(sec,i,k,v){if(NMAN.m&&NMAN.m[sec]&&NMAN.m[sec][i])NMAN.m[sec][i][k]=v}
+function nmToggle(sec,i,v){NMAN.m[sec][i].enabled=v;renderNManual()}
+function nmDel(sec,i){NMAN.m[sec].splice(i,1);renderNManual()}
+function nmAdd(sec){
+ if(sec==='characters')NMAN.m.characters.push({name:'',role:'配角',appearance:'',personality:'',speech:'',relations:'',secret:'',notes:'',enabled:true});
+ if(sec==='settings')NMAN.m.settings.push({type:'其他',name:'',content:'',enabled:true});
+ if(sec==='timeline')NMAN.m.timeline.push({ch:'',when:'',event:'',notes:''});
+ renderNManual();
+ setTimeout(()=>{const box=$('#nv-manual');const ins=box.querySelectorAll('.nm-in');if(ins.length)ins[ins.length-1].focus()},50)}
+async function loadNManual(){const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/manual').catch(()=>null);
+ if(!r||r.error){$('#nv-manual').innerHTML='<div class="hint">'+((r&&r.error)||'读取失败')+'</div>';return}
+ NMAN.m=r.manual||{};NMAN.lib=r.lib||{};
+ ['worldview','mainline'].forEach(k=>{if(typeof NMAN.m[k]!=='string')NMAN.m[k]=''});
+ ['characters','settings','timeline'].forEach(k=>{if(!Array.isArray(NMAN.m[k]))NMAN.m[k]=[]});
+ renderNManual()}
+async function saveNManual(){if(!NMAN.m)return;
+ const r=await api('/api/books/'+encodeURIComponent(NB.cur)+'/manual-save','POST',{manual:NMAN.m}).catch(e=>({error:String(e)}));
+ toast(r.ok?'设定集已保存，下一次生成即生效':(r.error||'失败'),r.ok?'ok':'err')}
+
 /* 书页阅读器 */
 const RD={chapters:[],no:null};
 async function openRead(jump){openModal('m-read');const d=await api('/api/books/'+encodeURIComponent(NB.cur)+'/read');
